@@ -1064,7 +1064,7 @@ function blockRay(o, d, far) {
   return null;
 }
 function queueSave() { clearTimeout(saveT); saveT = setTimeout(save, 400); }
-function save() { if (net.noSave || PL.on) return; try { localStorage.setItem('mw_save', JSON.stringify({ b: [...blockMeshes.values()].map(m => [m.userData.cx, m.userData.cy, m.userData.cz, m.userData.c]), p: [P.pos.x, P.pos.y, P.pos.z, P.yaw], k: kills, m: money, u: up, sg: hasShotgun, f: [...furn.values()].map(o => [o.cx, o.cy, o.cz, o.f, o.rot]) })); } catch (e) {} }
+function save() { if (net.noSave || PL.on) return; try { localStorage.setItem('mw_save', JSON.stringify({ b: [...blockMeshes.values()].map(m => [m.userData.cx, m.userData.cy, m.userData.cz, m.userData.c]), p: [P.pos.x, P.pos.y, P.pos.z, P.yaw], k: kills, m: (typeof ADMIN !== 'undefined' && ADMIN && ADMIN.on) ? ADMIN.money : money, u: up, sg: hasShotgun, f: [...furn.values()].map(o => [o.cx, o.cy, o.cz, o.f, o.rot]) })); } catch (e) {} }
 setInterval(() => save(), 10000); addEventListener('beforeunload', save);
 
 // ---------- player ----------
@@ -1091,6 +1091,7 @@ selBlock(0);
 let msgT = 0;
 function msg(t, ms = 1800) { const m = $('msg'); m.textContent = t; m.style.display = 'block'; clearTimeout(msgT); msgT = setTimeout(() => m.style.display = 'none', ms); }
 function hurt(n, force) {
+  if (typeof ADMIN !== 'undefined' && ADMIN && ADMIN.on) return;
   if ((inCar && !force) || shopOpen) return;
   P.hp -= n; lastHurt = clock; flashV = 0.45; sfx('hurt');
   if (P.hp <= 0) { wanted = 0; clearCops(); hudStars(); P.hp = maxHp(); P.pos.set(25, 1, 25); P.vel.set(0, 0, 0); msg('YOU DIED'); sfx('die'); flashV = 0.8; }
@@ -2631,6 +2632,7 @@ function spawnUpper(b) {
 const cops = [], copRay = new THREE.Raycaster();
 function hudStars() { const el = $('stars'); el.style.display = wanted ? 'block' : 'none'; el.textContent = '★'.repeat(wanted) + '☆'.repeat(3 - wanted); }
 function crime(n, why, key, cap = 3) {
+  if (typeof ADMIN !== 'undefined' && ADMIN && ADMIN.on) return;
   if (key) { if (clock - (crimeCD[key] || -99) < 8) return; crimeCD[key] = clock; }
   const before = wanted; wanted = Math.max(wanted, Math.min(cap, wanted + n)); lastCrime = clock; calmT = 0;
   if (wanted > before) { hudStars(); msg('WANTED: ' + why, 1800); sfx('siren'); }
@@ -4867,11 +4869,12 @@ const GLBW = (() => {
   function wantsInterior(b) {
     if (!b.glbKey || !GLB.baked.bld[b.glbKey]) return true;
     if (!b.int) return false;
-    if (b.int.door && b.int.door.open > 0.04) return true;
-    const hw = b.w * 0.5 + 1.0, hd = b.d * 0.5 + 1.0;
+    // Keep the real 3D building while you walk up to it. Only swap to the walk-in shell
+    // when you are really entering: inside the footprint, camera inside, or standing at the door.
+    const hw = b.w * 0.5 - 0.25, hd = b.d * 0.5 - 0.25;
     if (Math.abs(P.pos.x - b.x) < hw && Math.abs(P.pos.z - b.z) < hd) return true;
-    if (Math.abs(cam.position.x - b.x) < b.w * 0.5 + 0.55 && Math.abs(cam.position.z - b.z) < b.d * 0.5 + 0.55) return true;
-    if (!inCar && P.pos.y < 5 && Math.abs(P.pos.x - b._dx) < 5.0 && Math.abs(P.pos.z - b._dz) < 5.0) return true;
+    if (Math.abs(cam.position.x - b.x) < b.w * 0.5 - 0.1 && Math.abs(cam.position.z - b.z) < b.d * 0.5 - 0.1) return true;
+    if (!inCar && P.pos.y < 5 && Math.abs(P.pos.x - b._dx) < 2.0 && Math.abs(P.pos.z - b._dz) < 2.0) return true;
     return false;
   }
 
@@ -5774,6 +5777,37 @@ function glbFrameTick(dt) {
   }
 }
 
+// ---------- ADMIN MODE (toggle: F9 or the button in the gear panel) ----------
+// While on: no damage, no wanted level / police, unlimited money, every pass and clearance unlocked.
+// Your real money is kept aside and restored when you turn it off.
+var ADMIN = { on: 0, money: 0 };
+(function () {
+  const pill = document.createElement('div');
+  pill.textContent = 'ADMIN';
+  pill.style.cssText = 'position:fixed;left:14px;top:150px;z-index:50;padding:4px 10px;border-radius:999px;background:#d4112e;color:#fff;font:700 12px system-ui,sans-serif;letter-spacing:1px;display:none;pointer-events:none';
+  document.body.appendChild(pill);
+  const label = () => { const b = $('adminbtn'); if (b) b.textContent = 'Admin mode: ' + (ADMIN.on ? 'ON' : 'OFF'); pill.style.display = ADMIN.on ? 'block' : 'none'; };
+  window.adminSet = function (on) {
+    on = on ? 1 : 0; if (on === ADMIN.on) { label(); return; }
+    if (on) { ADMIN.money = money; ADMIN.on = 1; } else { ADMIN.on = 0; money = ADMIN.money; }
+    try { localStorage.setItem('mw_admin', on ? '1' : '0'); } catch (e) {}
+    try { hud(); } catch (e) {}
+    label(); msg(on ? 'ADMIN MODE ON: invincible, no police, free everything' : 'Admin mode off', 2200);
+  };
+  window.adminTick = function (dt) {
+    if (!ADMIN.on) return;
+    money = 999999999;
+    P.hp = maxHp();
+    if (wanted) { wanted = 0; hudStars(); }
+    if (cops.length) clearCops();
+    try { A51.pass = Math.max(A51.pass, 3600); NASA.badge = 1; if (PL.on) PL.o2 = 100; } catch (e) {}
+  };
+  addEventListener('keydown', e => { if (e.key === 'F9') { e.preventDefault(); adminSet(!ADMIN.on); } });
+  const btn = $('adminbtn'); if (btn) btn.addEventListener('click', () => adminSet(!ADMIN.on));
+  let was = '0'; try { was = localStorage.getItem('mw_admin') || '0'; } catch (e) {}
+  label(); if (was === '1') setTimeout(() => adminSet(1), 600);
+})();
+
 // ---------- minimap ----------
 const mini = $('mini'), mg = mini.getContext('2d'), MS = isTouch ? 110 : 150, MR = 70;
 mini.width = mini.height = MS * 2; mini.style.width = mini.style.height = MS + 'px';
@@ -5819,7 +5853,7 @@ ren.setAnimationLoop(now => {
     if (MW.title) { clock += d0; const a = clock * 0.1; cam.position.set(P.pos.x + Math.sin(a) * 30, 11 + Math.sin(a * 0.7) * 2, P.pos.z + Math.cos(a) * 30); cam.lookAt(P.pos.x, 3, P.pos.z); cam.updateMatrixWorld(); skyMesh.position.copy(cam.position); cullTick(d0); updateSky(d0); if (!PL.on) { updateCitizens(d0); updateTraffic(d0); } if (typeof glbFrameTick === 'function') glbFrameTick(d0); }
     ren.render(scene, cam); return;
   }
-  const _t0 = performance.now(); PERF.fr = now - last; const dt = Math.min((now - last) / 1000, 0.05); last = now; clock += dt; cool -= dt;
+  const _t0 = performance.now(); PERF.fr = now - last; const dt = Math.min((now - last) / 1000, 0.05); last = now; clock += dt; cool -= dt; if (typeof adminTick === 'function') adminTick(dt);
   cityT -= dt; if (cityT <= 0) { cityT = 0.3; updateCity(); } cullTick(dt); if (typeof glbFrameTick === 'function') glbFrameTick(dt);
   updateSky(dt); updateUse(dt); elevTick(dt); carFxTick(dt); fxTick(dt); gpsTick(dt); if (!PL.on) { updateCitizens(dt); instLife(dt); policeTick(dt); bankTick(dt); prisonTick(dt); updateResidents(dt); updateTraffic(dt); } updateViewmodel(dt); updateFx(dt); updateCarFx(dt); updateSoldiers(dt);
   { const pre = isTouch ? 'Tap DOOR: ' : 'Press E: '; let ht = ''; let carNear = null; if (!inCar) for (const c of cars) if (!c.dead && dist2(c.pos, P.pos) < 5) { carNear = c; break; } if (!inCar && !shopOpen) { if (shopNear()) ht = pre + 'open shop'; else { const u = nearestUse(); if (u) ht = pre + USEN[u.f]; else if (carNear) ht = pre + (carNear.bike ? 'get on bike' : 'open door'); else { const cz = nearestCitizen(); if (cz) ht = pre + 'talk to ' + cz.name + ' (' + (cz.label || cz.job) + ')'; } } } if (isTouch) { const cb = $('car'), want = !shopOpen && (inCar || !!ht); const lbl = inCar ? (inCar.bike ? 'OFF' : 'EXIT') : (carNear && !shopNear() && !nearestUse() ? 'DOOR' : 'USE'); if (cb._w !== want) { cb._w = want; cb.style.display = want ? 'flex' : 'none'; } if (cb._l !== lbl) { cb._l = lbl; cb.textContent = lbl; } } if (ht !== hintTxt) { hintTxt = ht; $('hint').textContent = ht; $('hint').style.display = ht ? 'block' : 'none'; } }

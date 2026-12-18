@@ -132,6 +132,7 @@ function Hud({ off }: { off: boolean }) {
         <div style={{ height: 12 }} />
         Relay URL<input id="relurl" />
         API key (saved on this device only)<input id="relkey" type="password" placeholder="paste your relay key" />
+        <button id="adminbtn" style={{ marginBottom: 8 }}>Admin mode: OFF</button><br />
         <button id="relsave">Save</button> <button id="relclose">Close</button> <button id="reltest">Test connection</button>
         <div id="relres" style={{ marginTop: 10, fontSize: 12, wordBreak: "break-word" }} />
       </div>
