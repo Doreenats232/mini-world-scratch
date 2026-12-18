@@ -135,6 +135,13 @@ addEventListener('resize', () => { cam.aspect = innerWidth / innerHeight; cam.up
 // ---------- graphics: quality levels (Low/Med/High), sky dome with clouds + stars, sun shadows ----------
 const GQ = { cur: isTouch ? 'low' : 'med', t: 0, flag: 0 };
 try { const q = localStorage.getItem('mw_q'); if (q === 'low' || q === 'med' || q === 'high') GQ.cur = q; } catch (e) {}
+// Auto-adjust is OFF by default: your choice (Low / Medium / High) stays exactly as you set it.
+GQ.auto = 0; try { GQ.auto = localStorage.getItem('mw_qauto') === '1' ? 1 : 0; } catch (e) {}
+// Render resolution follows the quality you picked (Low 1x, Medium up to 1.5x, High up to 2x of your screen)
+function qualityPixelRatio(first) {
+  const base = Math.min(devicePixelRatio || 1, GQ.cur === 'high' ? (isTouch ? 1.5 : 2) : GQ.cur === 'med' ? 1.5 : 1);
+  return (!first && GQ.auto && PERF.pr) ? Math.min(base, PERF.pr) : base;
+}
 const INT = { dim: 0, tgt: 0, it: 0 };
 const sunOff = new THREE.Vector3(60, 100, 30), _c1 = new THREE.Color(), _c2 = new THREE.Color();
 const SKYTOP = { n: new THREE.Color(0x02040c), d: new THREE.Color(0x2f6fc4), k: new THREE.Color(0x3a3f78) };
@@ -178,13 +185,14 @@ function applyQuality(first) {
   skyUni.clouds.value = q === 'low' ? 0 : 1;
   if (!first) scene.traverse(o => { const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.needsUpdate = true; }); });
   GQ.flag = 0; GQ.t = 0;
-  try { localStorage.setItem('mw_q', q); } catch (e) {}
+  ren.setPixelRatio(qualityPixelRatio(first)); ren.setSize(innerWidth, innerHeight);
+  if (!GQ.autoChange) { try { localStorage.setItem('mw_q', q); } catch (e) {} }
   if (GQ.btn) GQ.btn.textContent = '🎨' + ({ low: 'L', med: 'M', high: 'H' })[q];
 }
 function setupGfxButton() {
   try {
     const b = document.createElement('button'); b.id = 'gfx'; b.title = 'Graphics quality'; b.className = 'tbtn';
-    b.addEventListener('click', () => { GQ.cur = GQ.cur === 'low' ? 'med' : GQ.cur === 'med' ? 'high' : 'low'; applyQuality(false); if (typeof msg === 'function') msg('Graphics: ' + GQ.cur.toUpperCase(), 1200); });
+    b.addEventListener('click', () => { GQ.cur = GQ.cur === 'low' ? 'med' : GQ.cur === 'med' ? 'high' : 'low'; PERF.pr = 0; applyQuality(false); if (typeof msg === 'function') msg('Graphics: ' + GQ.cur.toUpperCase(), 1200); });
     (document.getElementById('toolbar') || document.body).appendChild(b); GQ.btn = b;
   } catch (e) {}
 }
@@ -3933,8 +3941,8 @@ function perfTick(dt) {
   if (!PERF.m || PERF.m-- <= 0) { PERF.m = 3; let c = 0; scene.traverse(o => { if (o.isMesh) c++; }); PERF.meshes = c; }
   perfEl.textContent = 'FPS ' + Math.round(n / PERF.t) + '  frame ' + (PERF.sf / n).toFixed(0) + 'ms (worst ' + PERF.mx.toFixed(0) + ')  JS ' + (PERF.sj / n).toFixed(1) + 'ms\ncalls ' + i.render.calls + '  tris ' + Math.round(i.render.triangles / 1000) + 'k  geo ' + i.memory.geometries + '  tex ' + i.memory.textures + '  meshes ' + PERF.meshes + '\ncitizens ' + citizens.length + '  cars ' + cars.length + '  enemies ' + enemies.length + '  cops ' + cops.length;
   const fps = n / PERF.t; PERF.slow = fps < 32 ? (PERF.slow || 0) + 1 : 0; PERF.cool = (PERF.cool || 0) - 1;
-  if (PERF.slow >= 3 && PERF.cool <= 0 && PERF.sj / n < 25) { PERF.cool = 8; PERF.slow = 0;
-    if (GQ.cur !== 'low') { GQ.cur = 'low'; applyQuality(false); msg('⚡ Slow GPU detected: graphics set to LOW', 3000); }
+  if (GQ.auto && PERF.slow >= 3 && PERF.cool <= 0 && PERF.sj / n < 25) { PERF.cool = 8; PERF.slow = 0;
+    if (GQ.cur !== 'low') { GQ.cur = 'low'; GQ.autoChange = 1; applyQuality(false); GQ.autoChange = 0; msg('⚡ Slow GPU detected: graphics set to LOW', 3000); }
     else if ((PERF.pr || Math.min(devicePixelRatio, 2)) > 0.6) { PERF.pr = Math.max(0.6, (PERF.pr || Math.min(devicePixelRatio, 2)) * 0.8); ren.setPixelRatio(PERF.pr); ren.setSize(innerWidth, innerHeight); msg('⚡ Slow GPU: render sharpness lowered', 2500); } }
   PERF.t = 0; PERF.n = 0; PERF.sj = 0; PERF.sf = 0; PERF.mx = 0;
 }
@@ -5884,7 +5892,9 @@ ren.setAnimationLoop(now => {
 // ---------- bridge for the React UI (title screen, pause menu, settings) ----------
 Object.assign(MW, {
   ready: true,
-  setQuality(q) { GQ.cur = q; applyQuality(false); },
+  setQuality(q) { GQ.cur = q; PERF.pr = 0; applyQuality(false); },
+  setAutoQuality(v) { GQ.auto = v ? 1 : 0; try { localStorage.setItem('mw_qauto', GQ.auto ? '1' : '0'); } catch (e) {} if (!GQ.auto) { PERF.pr = 0; GQ.cur = (() => { try { const s = localStorage.getItem('mw_q'); return s === 'low' || s === 'med' || s === 'high' ? s : GQ.cur; } catch (e) { return GQ.cur; } })(); applyQuality(false); } },
+  get autoQuality() { return !!GQ.auto; },
   get quality() { return GQ.cur; },
   newGame() { try { localStorage.removeItem('mw_save'); } catch (e) {} net.noSave = true; location.reload(); },
   saveNow() { try { save(); } catch (e) {} },

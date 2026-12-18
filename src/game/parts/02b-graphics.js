@@ -1,6 +1,13 @@
 // ---------- graphics: quality levels (Low/Med/High), sky dome with clouds + stars, sun shadows ----------
 const GQ = { cur: isTouch ? 'low' : 'med', t: 0, flag: 0 };
 try { const q = localStorage.getItem('mw_q'); if (q === 'low' || q === 'med' || q === 'high') GQ.cur = q; } catch (e) {}
+// Auto-adjust is OFF by default: your choice (Low / Medium / High) stays exactly as you set it.
+GQ.auto = 0; try { GQ.auto = localStorage.getItem('mw_qauto') === '1' ? 1 : 0; } catch (e) {}
+// Render resolution follows the quality you picked (Low 1x, Medium up to 1.5x, High up to 2x of your screen)
+function qualityPixelRatio(first) {
+  const base = Math.min(devicePixelRatio || 1, GQ.cur === 'high' ? (isTouch ? 1.5 : 2) : GQ.cur === 'med' ? 1.5 : 1);
+  return (!first && GQ.auto && PERF.pr) ? Math.min(base, PERF.pr) : base;
+}
 const INT = { dim: 0, tgt: 0, it: 0 };
 const sunOff = new THREE.Vector3(60, 100, 30), _c1 = new THREE.Color(), _c2 = new THREE.Color();
 const SKYTOP = { n: new THREE.Color(0x02040c), d: new THREE.Color(0x2f6fc4), k: new THREE.Color(0x3a3f78) };
@@ -44,13 +51,14 @@ function applyQuality(first) {
   skyUni.clouds.value = q === 'low' ? 0 : 1;
   if (!first) scene.traverse(o => { const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.needsUpdate = true; }); });
   GQ.flag = 0; GQ.t = 0;
-  try { localStorage.setItem('mw_q', q); } catch (e) {}
+  ren.setPixelRatio(qualityPixelRatio(first)); ren.setSize(innerWidth, innerHeight);
+  if (!GQ.autoChange) { try { localStorage.setItem('mw_q', q); } catch (e) {} }
   if (GQ.btn) GQ.btn.textContent = '🎨' + ({ low: 'L', med: 'M', high: 'H' })[q];
 }
 function setupGfxButton() {
   try {
     const b = document.createElement('button'); b.id = 'gfx'; b.title = 'Graphics quality'; b.className = 'tbtn';
-    b.addEventListener('click', () => { GQ.cur = GQ.cur === 'low' ? 'med' : GQ.cur === 'med' ? 'high' : 'low'; applyQuality(false); if (typeof msg === 'function') msg('Graphics: ' + GQ.cur.toUpperCase(), 1200); });
+    b.addEventListener('click', () => { GQ.cur = GQ.cur === 'low' ? 'med' : GQ.cur === 'med' ? 'high' : 'low'; PERF.pr = 0; applyQuality(false); if (typeof msg === 'function') msg('Graphics: ' + GQ.cur.toUpperCase(), 1200); });
     (document.getElementById('toolbar') || document.body).appendChild(b); GQ.btn = b;
   } catch (e) {}
 }

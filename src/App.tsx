@@ -7,6 +7,8 @@ type MWBridge = {
   ready: boolean;
   quality?: "low" | "med" | "high";
   setQuality?: (q: "low" | "med" | "high") => void;
+  setAutoQuality?: (v: boolean) => void;
+  autoQuality?: boolean;
   newGame?: () => void;
   saveNow?: () => void;
   start?: () => void;
@@ -143,6 +145,7 @@ function Hud({ off }: { off: boolean }) {
 export default function App() {
   const [phase, setPhase] = useState<Phase>("loading");
   const [q, setQ] = useState<"low" | "med" | "high">("med");
+  const [autoQ, setAutoQ] = useState(false);
   const phaseRef = useRef<Phase>("loading");
   phaseRef.current = phase;
 
@@ -155,6 +158,7 @@ export default function App() {
           if (dead) return;
           const m = MW();
           if (m?.quality) setQ(m.quality);
+          if (m?.autoQuality !== undefined) setAutoQ(!!m.autoQuality);
           setPhase("title");
         })
         .catch((e) => console.error("Game failed to start", e));
@@ -235,6 +239,12 @@ export default function App() {
     MW()?.setQuality?.(v);
     setQ(v);
   };
+  const setAuto = (v: boolean) => {
+    MW()?.setAutoQuality?.(v);
+    setAutoQ(v);
+    const m = MW();
+    if (m?.quality) setQ(m.quality);
+  };
 
   return (
     <>
@@ -278,6 +288,10 @@ export default function App() {
               <button key={v} className={q === v ? "on" : ""} onClick={() => setQuality(v)}>{v === "med" ? "Medium" : v === "low" ? "Low" : "High"}</button>
             ))}
           </div>
+          <label className="autoq">
+            <input type="checkbox" checked={autoQ} onChange={(e) => setAuto(e.target.checked)} />
+            Let the game lower graphics automatically when it is slow
+          </label>
           <button className="ghostbtn" style={{ marginTop: 18 }} onClick={() => document.documentElement.requestFullscreen?.()}>Fullscreen</button>
           <button className="ghostbtn" onClick={() => { MW()?.saveNow?.(); resume(); }}>Save game</button>
           <a className="ghostbtn" style={{ textDecoration: "none", display: "flex", alignItems: "center", justifyContent: "center" }} href="./mini-world-main.zip" download="mini-world-main.zip">⬇ Download project (.zip)</a>
