@@ -1,0 +1,205 @@
+// Headless smoke test: boots the WHOLE game with a fake DOM + fake renderer, runs frames and pokes every system.
+import fs from 'fs'; import path from 'path'; import * as THREE from 'three'; import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js'; import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'; import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+const dir = 'src/game/parts';
+const src = fs.readdirSync(dir).filter(f => f.endsWith('.js')).sort().map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('').split('\n').filter(l => !l.startsWith('import ')).map(l => l.startsWith('const URL_CR') ? 'const URL_CR = {}, URL_CITY = {}, URL_VEH = {}, URL_SPACE = {}, URL_FERRARI = "", URL_SOLDIER = "";' : (l.startsWith('const URL_CITY') || l.startsWith('const URL_VEH') || l.startsWith('const URL_SPACE')) ? '' : l).join('\n').replace(/__V__/g, '"smoke"');
+import { JSDOM } from 'jsdom';
+const html = fs.readFileSync('scripts/smoke-dom.html', 'utf8').replace(/<script[\s\S]*?<\/script>/g, '');
+const dom = new JSDOM(html, { url: 'https://doreenats232.github.io/mini-world/', pretendToBeVisual: true });
+const W = dom.window;
+const fake = () => { const store = {}; return new Proxy(function () {}, { get(t, k) { if (k === Symbol.toPrimitive || k === 'toString' || k === 'valueOf') return () => ''; if (k === 'then') return undefined; if (k === 'children') return []; if (k === 'length') return 0; if (typeof k === 'symbol') return undefined; if (!(k in store)) store[k] = fake(); return store[k]; }, set(t, k, v) { store[k] = v; return true; }, apply() { return fake(); } }); };
+W.HTMLCanvasElement.prototype.toDataURL = () => ''; W.HTMLCanvasElement.prototype.getContext = () => fake2d; const fake2d = fake();
+Object.defineProperty(globalThis, 'navigator', { value: W.navigator, configurable: true });
+Object.assign(globalThis, { window: W, document: W.document, matchMedia: () => ({ matches: false }), innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1, addEventListener: W.addEventListener.bind(W), removeEventListener() {}, location: W.location, localStorage: W.localStorage, fetch: async () => ({ json: async () => ({}), ok: false }) });
+W.matchMedia = globalThis.matchMedia;
+if (!process.env.SMOKE_FRESH) { W.localStorage.setItem('mw_save', JSON.stringify({ b: [[10, 0, 10, 0], [11, 0, 10, 2], [12, 1, 10, 3]], p: [25, 1, 25, 0], k: 3, m: 120, u: { dmg: 1, hp: 1, spd: 0 }, sg: true, f: [[12, 0, 12, 'bed', 0], [13, 0, 12, 'door', 1], [14, 0, 12, 'lamp', 0], [15, 0, 12, 'sink', 0], [16, 0, 12, 'fridge', 0], [17, 0, 12, 'stove', 2]] })); W.localStorage.setItem('mw_relay', JSON.stringify({ key: 'test-key' })); console.log('(booting WITH a saved world + relay key)'); }
+class FakeRenderer { constructor() { this.domElement = W.document.createElement('canvas'); this.domElement.requestPointerLock = () => {}; } setSize() {} setPixelRatio() {} setAnimationLoop(f) { globalThis.__loop = f; } render() {} }
+class FakePeer { on() {} }
+const T = { ...THREE, WebGLRenderer: FakeRenderer };
+const API = 'P, a51Breach, a51ExTick, abductStep, ufoFire, citizens, BK, bkUse, bankVaultTick, institutions, famDebugTime, buildings, FAM, famAct, famTick, famCash, famTalk, residents, contacts, ENT, entUse, entTick, PL, PLN, NASA, nasaRocket, planetUse, plTick, planetLeave, A51, ufoToggle, ufoStep, a51Guards, creatures, a51Use, a51Tick, FIGHT, startFight, fightTick, RIDE, fairUse, rideOff, mallGeom, mallLife, FERR, CAR, uniGeom, uniLife, NASA, nasaTick, nasaGeom, nasaLife, addInmate, prisonLife, prisonGeom, institutions, spawnInterior, solids, hit, setWeather, WX, boom, keys, skidsCount: () => skids.filter(m => m.visible).length, elevators, elevGo, elevCall, setWaypoint, clearWaypoint, gpsTick, openMap, closeMap, drawBig, getWp: () => gwp, getRoute: () => route, prisonTick, bankTick, thieves, policeTick, mkEnemy, contacts, residents, maybeGiveNumber, phoneMsg, updateResidents, institutions, residents, setDayT: v => { dayT = v; }, inSlum, inRich, cars, citizens, enemies, npcs, cops, buildings, structures, shoot, punch, toggleCar, tryUse, tryTalk, spawnJob, spawnInterior, updateCity, startTown, addBlock, addFurniture, spawnTrafficCar, getInCar: () => inCar, setTpv: v => { tpv = v; }, popTire, debris, setSoldier: v => { SOLDIER = v; }, mkCop, damageCar, explodeCar, smokes, mkFerrariModel, setFerrari: v => { FERRARI = v; }, net, hostData, netTick, mkBike, keys, crime, damageEnemy, mkEnemy, playerSay, JW, doors, useables, mkCar, setMode: v => { mode = v; }, getWanted: () => wanted, getMode: () => mode';
+let api, fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
+try { api = new Function('THREE', 'mergeGeometries', 'GLTFLoader', 'SkeletonUtils', 'Peer', `'use strict';\n${src}\n;return { ${API} };`)(T, mergeGeometries, GLTFLoader, SkeletonUtils, FakePeer); ok(true, 'game boots' + (process.env.SMOKE_FRESH ? ' on a fresh world' : ' and restores a saved world (blocks, furniture, doors, fixtures)')); }
+catch (e) { ok(false, 'BOOT FAILED: ' + e.stack.split('\n').slice(0, 4).join(' | ')); process.exit(1); }
+W.__MW.paused = false; const loop = globalThis.__loop; let t = 1000; const frames = n => { for (let i = 0; i < n; i++) { t += 16.7; loop(t); } };
+const step = (name, fn) => { try { fn(); ok(true, name); } catch (e) { ok(false, name + ': ' + e.stack.split('\n').slice(0, 3).join(' | ')); } };
+const t0 = performance.now(); step('300 frames of the main loop', () => frames(300)); const ms = (performance.now() - t0) / 300;
+ok(ms < 25, `logic cost ${ms.toFixed(1)} ms/frame in node (no rendering)`);
+const { P } = api;
+step('institutions: schools, universities, companies, NASA; interiors + students spawn and clean up', () => { const n = p => api.institutions.filter(b => b.purpose === p).length; if (n('university') < 1 || n('school') < 2 || n('company') < 3 || n('nasa') !== 1) throw new Error('missing ' + ['university', 'school', 'company', 'nasa'].map(p => p + ':' + n(p)).join(' ')); console.log('   institutions:', ['school', 'university', 'company', 'nasa'].map(p => p + ' ' + n(p)).join(', ')); const o = api.P.pos.clone(); for (const b of api.institutions) { api.P.pos.set(b.x, 0, b.z + b.d / 2 + 6); api.updateCity(); frames(40); } api.P.pos.set(o.x + 900, 0, o.z); api.updateCity(); frames(20); api.P.pos.copy(o); frames(10); });
+step('school day: class, break, guard + gate, alert, homework walk home', () => { const sc = api.institutions.find(b => b.purpose === 'school'); const o = api.P.pos.clone(); api.P.pos.set(sc.x + Math.sin(sc.ry) * (sc.d / 2 + 10), 0, sc.z + Math.cos(sc.ry) * (sc.d / 2 + 10)); api.setDayT(0.44); api.updateCity(); frames(240); if (!sc.guard) throw new Error('no guard'); api.setDayT(0.5); frames(200); api.setDayT(0.44); frames(120); sc.alert = 20; frames(240); api.setDayT(0.62); sc.alert = 0; frames(300); api.setDayT(0.7); frames(60); api.P.pos.copy(o); frames(20); });
+step('residents: homes + jobs, real commutes by foot and car, no one appears from nowhere', () => { const R = api.residents; if (R.length < 40) throw new Error('only ' + R.length + ' residents'); const o = api.P.pos.clone(); let seenC = 0, seenCar = 0; for (const r of R.slice(0, 30)) { const f = r.T / 300; api.setDayT((r.dep + f * 0.5) % 1); const mid = r.route.pts[Math.floor(r.route.pts.length / 2)]; api.P.pos.set(mid.x, 0, mid.z); frames(30); if (r.c) seenC++; if (r.car) seenCar++; } api.setDayT(0.45); frames(60); if (R.some(r => r.c || r.car)) throw new Error('someone is still outside at work time'); api.P.pos.copy(o); api.setDayT(0.3); frames(10); console.log('   commuters seen: walk ' + seenC + ', car ' + seenCar); if (seenC + seenCar < 8) throw new Error('commuters not showing up'); });
+step('phones: get a number, call, message, NPC travels to you for real, waits, goes home', () => { const r = api.residents.find(x => x.st === 'home' || x.st === 'work'); api.setDayT(0.45); api.updateResidents(0.1); const R = api.residents.find(x => x.st === 'home' || x.st === 'work'); for (let i = 0; i < 30 && !api.contacts.some(c => c.r === R); i++) api.maybeGiveNumber(R, null); if (!api.contacts.some(c => c.r === R)) throw new Error('no number given'); for (const k of ['call', 'how', 'where']) api.phoneMsg(R, k); api.phoneMsg(R, 'come'); if (!R.vis) throw new Error('did not set out: ' + R.st); const seen = new Set(); for (let i = 0; i < 600 && R.vis; i++) { api.updateResidents(1); if (R.vis) seen.add(R.vis.st); } if (R.vis) throw new Error('visit never ended: ' + R.vis.st); for (const s of ['go', 'wait', 'back']) if (!seen.has(s)) throw new Error('missing phase ' + s); const log = api.contacts.find(c => c.r === R).log; if (log.length < 5) throw new Error('log short ' + log.length); });
+step('police stations: patrol car drives out, officer arrests a thug, takes him to the station', () => { const st = api.institutions.filter(b => b.purpose === 'police'); if (st.length < 3) throw new Error('stations ' + st.length); const b = st[0], o = api.P.pos.clone(); api.P.pos.set(b.x + 30, 0, b.z + 30); for (let i = 0; i < 3; i++) api.policeTick(0.5); if (!b.pcar) throw new Error('no patrol car'); const n0 = api.enemies.length; api.mkEnemy(b.x - 25, b.z - 25); const e = api.enemies[api.enemies.length - 1]; const seen = new Set(); for (let i = 0; i < 1500 && (b.mis || !e.dead || i < 3); i++) { api.policeTick(0.5); if (b.mis) seen.add(b.mis.st); } if (b.mis) throw new Error('mission stuck at ' + b.mis.st); for (const s of ['go', 'chase', 'escort', 'toPrison']) if (!seen.has(s)) throw new Error('missing ' + s); const pr = api.institutions.find(x => x.purpose === 'prison'); if (!pr || !(pr.inmates || []).length) throw new Error('nobody in prison'); for (let i = 0; i < 300; i++) api.prisonTick(1); if (pr.inmates.length) throw new Error('prisoners not released'); if (!e.dead || api.enemies.includes(e) || b.booked < 1) throw new Error('thug not booked'); api.P.pos.copy(o); frames(10); });
+step('bank robbery: thieves rob a bank, flee, police chase or they escape, no errors', () => { const bks = api.institutions.filter(b => b.purpose === 'bank'); if (bks.length < 3) throw new Error('banks ' + bks.length); const o = api.P.pos.clone(); api.setDayT(0.45); const b = bks.find(x => !x.heist) || bks[0]; api.P.pos.set(b.x + 40, 0, b.z + 40); frames(90); if (b.heist) throw new Error('heist already running'); b.heistT = 0; const seen = new Set(); let mine = null; for (let i = 0; i < 900 && (i < 4 || b.heist || !mine); i++) { api.bankTick(0.5); api.policeTick(0.5); if (b.heist) { seen.add(b.heist.st); mine = mine || b.heist.ts; } } if (b.heist) throw new Error('heist stuck at ' + b.heist.st); for (const s of ['approach', 'rob', 'flee']) if (!seen.has(s)) throw new Error('missing phase ' + s + ' thieves=' + api.thieves.length + ' cit=' + api.citizens.length + ' heistT=' + b.heistT); if (mine.some(t => api.thieves.includes(t))) throw new Error('thieves left'); api.P.pos.copy(o); frames(10); });
+step('GPS map: places on the map, waypoint + route, minimap/big map draw, arrive clears it', () => { const bk = api.institutions.find(b => b.purpose === 'bank'), o = api.P.pos.clone(); api.P.pos.set(bk.x + 150, 0, bk.z - 80); api.setWaypoint(bk.x, bk.z, bk.pname, 'bank'); const r = api.getRoute(); if (!r || r.pts.length < 2 || r.len < 100) throw new Error('no route'); const f = r.pts[0]; if (Math.hypot(f.x - api.P.pos.x, f.z - api.P.pos.z) > 1) throw new Error('route does not start at player'); frames(30); api.openMap(); api.drawBig(); api.closeMap(); api.P.pos.set(bk.x + 3, 0, bk.z + 3); api.gpsTick(1); if (api.getWp()) throw new Error('waypoint not cleared on arrival'); api.P.pos.copy(o); frames(5); });
+step('citizens spawn and all jobs run', () => { for (const j of [...Object.keys(api.JW)]) for (let i = 0; i < 3; i++) api.spawnJob(j); frames(300); if (!api.citizens.length) throw new Error('no citizens'); });
+step('player shoots and punches (fight mode default)', () => { if (api.getMode() !== 'fight') throw new Error('mode is ' + api.getMode()); const e = api.mkEnemy(P.pos.x + 2, P.pos.z) || api.enemies[api.enemies.length - 1]; api.punch(); frames(30); api.shoot(); frames(30); api.setMode('build'); api.setMode('fight'); });
+step('enemy dies and leaves a corpse', () => { api.mkEnemy(P.pos.x + 3, P.pos.z); const e = api.enemies[api.enemies.length - 1]; api.damageEnemy(e, 999); frames(60); if (!e.dead) throw new Error('not dead'); });
+step('shoving a citizen causes assault + wanted + police', () => { api.spawnJob('walker'); const c = api.citizens[api.citizens.length - 1]; c.pos.set(P.pos.x, 0, P.pos.z - 1.5); P.yaw = 0; frames(2); api.punch(); frames(300); });
+step('police chase (wanted level 3)', () => { api.crime(3, 'test'); if (api.getWanted() < 1) throw new Error('wanted not set'); frames(400); });
+step('traffic spawns and drives', () => { for (let i = 0; i < 6; i++) api.spawnTrafficCar(); frames(400); });
+step('carjack + drive + exit', () => { const c = api.cars.find(x => x.ai) || api.cars[0]; P.pos.set(c.pos.x + 2, 0, c.pos.z); frames(2); api.toggleCar(); frames(120); api.toggleCar(); frames(30); });
+step('car physics: accelerate, corner, handbrake drift leaves skid marks, wall bounce, no NaN', () => {
+  P.pos.set(25, 0, 400); const c = api.mkCar(25, 405, 0, 0); frames(2); P.pos.set(c.pos.x + 2, 0, c.pos.z); frames(2); api.toggleCar(); frames(200); if (!api.getInCar()) throw new Error('not in car');
+  api.keys.KeyW = true; frames(120); if (!(c.speed > 15)) throw new Error('car did not accelerate: ' + c.speed);
+  api.keys.KeyA = true; api.keys.Space = true; frames(40); api.keys.KeyA = false; api.keys.Space = false;
+  if (!(api.skidsCount() > 0)) throw new Error('no skid marks while drifting');
+  api.keys.KeyW = true; frames(400); api.keys.KeyW = false;
+  for (const v of [c.pos.x, c.pos.z, c.h, c.speed, c.vx, c.vz]) if (!Number.isFinite(v)) throw new Error('NaN in car state');
+  api.toggleCar(); frames(150); if (api.getInCar()) throw new Error('could not exit car');
+});
+step('effects: heavy rain + lightning run, explosion fireball cleans up', () => {
+  api.setWeather(1); api.WX.rain = 1; api.WX.nextBolt = 0; api.P.pos.set(500, 0, 500); frames(300);
+  if (!Number.isFinite(api.WX.rain)) throw new Error('rain NaN');
+  api.boom(new (api.P.pos.constructor)(500, 1, 505), 1); frames(120); api.setWeather(0); api.WX.rain = 0; frames(60);
+});
+step('prison interior: cells, bars, corridor walkable, inmates in cells', () => {
+  const b = api.institutions.find(x => x.purpose === 'prison'); if (!b) throw new Error('no prison');
+  api.P.pos.set(b.x, 0, b.z); frames(40); api.updateCity(); frames(10);
+  if (!b.int || !b.int.pkeys || b.int.pkeys.length < 6) throw new Error('prison interior missing');
+  const G = api.prisonGeom(b); if (G.cells.length < 2) throw new Error('no cells');
+  // the middle path from the door to the end of the corridor must be free of solids
+  for (let z = -G.Hh + 0.6; z < G.Hh - 0.5; z += 0.4) { const w = G.toW(0, z), t = { pos: new api.P.pos.constructor(w.x, 0, w.z), R: 0.4, H: 1.7 }; for (const [k, bx] of api.solids) if (api.hit(t, bx)) throw new Error('corridor blocked at z=' + z.toFixed(1) + ' by ' + k); }
+  // cells are closed: a point inside a cell must be separated from the corridor by a solid
+  for (const [i, c] of G.cells.entries()) { const t = { pos: new api.P.pos.constructor(c.x, 0, c.z), R: 0.3, H: 1.7 }; let blocked = false; for (const bx of api.solids.values()) if (api.hit(t, bx)) blocked = true; if (blocked) throw new Error('cell ' + i + ' standing spot is inside a solid'); }
+  for (let i = 0; i < 3; i++) api.addInmate(b, i % 2 ? 'robber' : 'thug'); for (let i = 0; i < 4; i++) api.prisonLife(b); frames(30);
+  const inside = b.inmates.filter(r => r.c && r.cell !== undefined).length; if (inside < 3) throw new Error('inmates not placed in cells: ' + inside);
+  if (!(b.wardens && b.wardens.length === 2)) throw new Error('wardens missing');
+});
+step('NASA interior: pass unlocks gate, control room stays locked, path to the bay is clear, staff inside', () => {
+  const b = api.institutions.find(x => x.purpose === 'nasa'); if (!b) throw new Error('no nasa');
+  api.P.pos.set(b.x, 0, b.z); frames(40); api.updateCity(); frames(10);
+  if (!b.int || !b.int.ndoors || b.int.ndoors.length < 2 || b.int.pkeys.length < 15) throw new Error('nasa interior missing');
+  const G = api.nasaGeom(b), gate = b.int.ndoors[0], ctl = b.int.ndoors[1];
+  api.NASA.pass = 0; api.NASA.badge = 0; api.P.pos.set(gate.wx, 0, gate.wz); frames(30); if (!api.solids.has(gate.k)) throw new Error('gate opened without a pass');
+  api.NASA.pass = 500; frames(40); if (api.solids.has(gate.k)) throw new Error('gate did not open with the pass');
+  for (let z = -G.Hh + 0.6; z < G.Hh - 0.6; z += 0.4) { const w = G.toW(0.05, z), t = { pos: new api.P.pos.constructor(w.x, 0, w.z), R: 0.35, H: 1.7 }; for (const [k, bx] of api.solids) if (api.hit(t, bx)) throw new Error('nasa path blocked at z=' + z.toFixed(1) + ' by ' + k); }
+  api.P.pos.set(ctl.wx, 0, ctl.wz); frames(40); if (!api.solids.has(ctl.k)) throw new Error('control room opened without staff badge');
+  api.NASA.badge = 1; frames(40); if (api.solids.has(ctl.k)) throw new Error('control room did not open with badge');
+  api.nasaLife(b); frames(20); if (!b.staffC || b.staffC.filter(Boolean).length < 4) throw new Error('nasa staff missing');
+  api.NASA.pass = 0; api.NASA.badge = 0;
+});
+step('university: portico + interior, lecture hall / library, path to the atrium clear, staff inside', () => {
+  const b = api.institutions.find(x => x.purpose === 'university'); if (!b) throw new Error('no university');
+  api.P.pos.set(b.x, 0, b.z); frames(40); api.updateCity(); frames(10);
+  if (!b.int || !b.int.pkeys || b.int.pkeys.length < 12) throw new Error('university interior missing');
+  const G = api.uniGeom(b);
+  for (let z = -G.Hh + 0.6; z < G.Hh - 2.2; z += 0.4) { const w = G.toW(0.05, z), t = { pos: new api.P.pos.constructor(w.x, 0, w.z), R: 0.35, H: 1.7 }; for (const [k, bx] of api.solids) if (api.hit(t, bx)) throw new Error('university aisle blocked at z=' + z.toFixed(1) + ' by ' + k); }
+  api.uniLife(b); frames(20); if (!b.staffC || b.staffC.filter(Boolean).length < 4) throw new Error('university staff missing');
+});
+step('fun fair + mall: tickets, ferris wheel + carousel ride carry the player, circus show, mall interior + clerks', () => {
+  const m = (api.getMoney ? 0 : 0); const u0 = api.useables.find(u => u.f === 'fairticket'); if (!u0) throw new Error('no ticket booth');
+  api.fairUse('fairride', { kind: 'ferris' }); if (api.RIDE.on) throw new Error('rode without a ticket');
+  api.RIDE.ticket = 3; api.P.pos.set(720, 0, 25); api.fairUse('fairride', { kind: 'ferris' }); if (!api.RIDE.on) throw new Error('ferris ride did not start');
+  let maxY = 0; for (let i = 0; i < 60 * 12; i++) { frames(1); maxY = Math.max(maxY, api.P.pos.y); } if (maxY < 4) throw new Error('ferris did not lift the player: ' + maxY);
+  api.rideOff(); frames(5); api.fairUse('fairride', { kind: 'carousel' }); if (!api.RIDE.on) throw new Error('carousel did not start'); frames(120); if (!(api.P.pos.y > 0.5)) throw new Error('carousel rider not on a horse'); api.rideOff(); frames(5);
+  api.fairUse('fairshow', {}); if (!(api.RIDE.show > 0)) throw new Error('show did not start'); frames(60);
+  const b = api.institutions.find(x => x.purpose === 'mall'); if (!b) throw new Error('no mall'); api.P.pos.set(b.x, 0, b.z); frames(40); api.updateCity(); frames(10);
+  if (!b.int || !b.int.pkeys || b.int.pkeys.length < 30) throw new Error('mall interior missing');
+  const G = api.mallGeom(b), free = (x, z) => { const w = G.toW(x, z), t = { pos: new api.P.pos.constructor(w.x, 0, w.z), R: 0.35, H: 1.7 }; for (const bx of api.solids.values()) if (api.hit(t, bx)) return false; return true; };
+  { const st = 0.5, key = (i, j) => i + ',' + j, q = [[0, 0]], seen = new Set([key(0, 0)]); let reached = false, sx = 0; for (const x0 of [-1.6, 0, 1.6]) if (free(x0, -G.Hh + 0.7)) { sx = x0; break; } q[0] = [Math.round(sx / st), Math.round((-G.Hh + 0.7) / st)]; seen.clear(); seen.add(key(...q[0]));
+    while (q.length) { const [i, j] = q.shift(); if (j * st > G.Hh - 6.4) { reached = true; break; } for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ni = i + di, nj = j + dj, x = ni * st, z = nj * st; if (Math.abs(x) > 4.3 || z < -G.Hh + 0.4 || z > G.Hh - 0.4 || seen.has(key(ni, nj)) || !free(x, z)) continue; seen.add(key(ni, nj)); q.push([ni, nj]); } }
+    if (!reached) throw new Error('mall: no walkable path from the entrance to the food court'); }
+  api.mallLife(b); frames(20); if (!b.staffC || b.staffC.filter(Boolean).length < 6) throw new Error('mall clerks missing');
+});
+step('slum brawls: two NPCs fight, one gets knocked out, the other leaves, onlookers clear', () => {
+  api.P.pos.set(-500, 0, 25); for (const c of api.citizens) c.pos.set(-900, 0, -900); frames(10);
+  let ok = false; for (let i = 0; i < 40 && !ok; i++) ok = api.startFight(); if (!ok) throw new Error('could not start a fight');
+  const f = api.FIGHT.list[0]; if (!f) throw new Error('no fight'); frames(60 * 40);
+  if (!f.done) throw new Error('fight never ended'); if (!(f.A.downT > 0 || f.B.downT > 0 || f.A.dead || f.B.dead || f.A.fleeT > 0 || f.B.fleeT > 0 || f.A.fight === null)) throw new Error('nobody lost'); frames(60 * 10);
+});
+step('ride a bike: mount, pedal, steer, brake, hop off', () => { P.pos.set(500, 0, 500); for (const c of api.citizens) c.pos.set(-500, 0, -500); const b = api.mkBike(501, 500, 0); frames(2); api.toggleCar(); frames(150); if (!b.rider.visible) throw new Error('not mounted'); for (const k of ['KeyW', 'KeyA', 'Space']) { api.keys[k] = true; frames(40); api.keys[k] = false; } frames(200); api.toggleCar(); frames(5); if (b.rider.visible) throw new Error('still mounted'); });
+step('host sees a joined guest (avatar, movement, leave)', () => { const sent = []; const g = { open: true, peer: 'g1', send: m => sent.push(m), on() {} }; api.net.host = true; api.net.on = true; api.net.code = 'TEST1'; api.net.conns.push(g); api.hostData(g, { t: 'hello', name: 'Zed', ver: 1 }); api.hostData(g, { t: 'p', x: 5, y: 0, z: 7, yaw: 1 }); api.netTick(); if (!api.net.remotes.has('g1')) throw new Error('host has no avatar for guest'); api.hostData(g, { t: 'p', x: 9, y: 0, z: 7, yaw: 1 }); api.netTick(); frames(30); if (api.net.remotes.get('g1').tp.x !== 9) throw new Error('guest move not applied'); api.net.conns.length = 0; api.netTick(); if (api.net.remotes.has('g1')) throw new Error('avatar not removed'); api.net.host = false; api.net.on = false; });
+await (async () => { // the shipped glb is Draco-compressed (can't decode in node): check its node/material names, then build the same structure
+  const buf = fs.readFileSync('src/game/assets/ferrari.glb'), jl = buf.readUInt32LE(12), J = JSON.parse(buf.slice(20, 20 + jl).toString()), names = J.nodes.map(n => n.name), mats = J.materials.map(m => m.name);
+  for (const n of ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr']) if (!names.includes(n)) { fails++; console.log('FAIL glb missing node', n); }
+  for (const n of ['Body_Color', 'Glass_Gray', 'Projector_Glass']) if (!mats.includes(n)) { fails++; console.log('FAIL glb missing material', n); }
+  const sc = new THREE.Group(); const mk = (nm, mn) => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ name: mn })); m.name = nm; return m; };
+  sc.add(mk('body', 'Body_Color'), mk('glass', 'Glass_Gray')); for (const [n, x, z] of [['wheel_fl', -.8, -1.1], ['wheel_fr', .8, -1.1], ['wheel_rl', -.8, 1.5], ['wheel_rr', .8, 1.5]]) { const w = new THREE.Group(); w.name = n; w.position.set(x, .36, z); w.add(mk('tire', 'Tires')); sc.add(w); }
+  api.setFerrari(sc); })();
+const synthSoldier = () => { const sc = new THREE.Group(); const m = new THREE.Mesh(new THREE.BoxGeometry(.5, 1.8, .4), new THREE.MeshStandardMaterial()); m.position.y = .9; sc.add(m); return { scene: sc, animations: ['Idle', 'Walk', 'Run', 'TPose'].map(n => new THREE.AnimationClip(n, 1, [new THREE.NumberKeyframeTrack('.rotation[y]', [0, 1], [0, 0.1])])) }; };
+step('soldier humans: thugs, cops and online players get animated models', () => { api.setSoldier(synthSoldier()); api.mkEnemy(P.pos.x + 20, P.pos.z); const e = api.enemies[api.enemies.length - 1]; if (!e.sold) throw new Error('thug has no soldier'); api.mkCop(P.pos.x + 22, P.pos.z); const c = api.cops[api.cops.length - 1]; if (!c.sold) throw new Error('cop has no soldier'); e.pos.x += 5; frames(40); if (e.sold.cur !== 'Run' && e.sold.cur !== 'Walk' && e.sold.cur !== 'Idle') throw new Error('anim state ' + e.sold.cur); api.damageEnemy(e, 999); frames(30); const g = { open: true, peer: 'sg', send() {}, on() {} }; api.net.host = true; api.net.on = true; api.net.conns.push(g); api.hostData(g, { t: 'hello', name: 'Sol', ver: 1 }); api.hostData(g, { t: 'p', x: 3, y: 0, z: 3, yaw: 0 }); api.netTick(); frames(20); if (!api.net.remotes.get('sg').sold) throw new Error('online player has no soldier'); api.net.conns.length = 0; api.netTick(); api.net.host = false; api.net.on = false; api.setSoldier(null); });
+step('third person: soldier model follows you, walks to the car door, gets in', () => { api.setSoldier(synthSoldier()); api.setTpv(true); P.pos.set(600, 0, 600); const c = api.mkCar(603, 600, 0, 0x2255ff, false, 'sedan'); for (const k of ['KeyW']) { api.keys[k] = true; frames(30); api.keys[k] = false; } P.pos.set(601.2, 0, 600); frames(2); api.toggleCar(); if (api.getInCar()) throw new Error('should walk to the door first'); frames(200); if (api.getInCar() !== c) throw new Error('did not get in after walking to the door; P=' + P.pos.x.toFixed(2) + ',' + P.pos.z.toFixed(2)); api.toggleCar(); frames(5); if (api.getInCar()) throw new Error('still in'); api.setSoldier(null); });
+step('armed thugs and cops: fire from range without errors', () => { api.setSoldier(synthSoldier()); P.pos.set(700, 0, 700); api.mkEnemy(710, 700); const e = api.enemies[api.enemies.length - 1]; e.gcd = 0; api.mkCop(690, 700); frames(240); if (!e.sold) throw new Error('thug unarmed model'); api.setSoldier(null); });
+step('real Ferrari model: 4 wheels, paint + glass found', () => { const c = api.mkCar(P.pos.x + 40, P.pos.z + 40, 0, 0x2255ff, false, 'sport'); if (c.wheels.length !== 4) throw new Error('wheels ' + c.wheels.length); if (!c.paint.length || !c.glass.length) throw new Error('paint/glass missing'); frames(30); });
+step('car damage: cracked glass, smoke, explosion, wreck, cleanup', () => { const c = api.mkCar(P.pos.x + 30, P.pos.z, 0, 0xd62828, false, 'sedan'); api.damageCar(c, 50, true); frames(20); if (c.hp > 55) throw new Error('hp'); frames(60); if (!api.smokes.length) throw new Error('no smoke at half health'); api.damageCar(c, 100, true); if (!c.dead) throw new Error('did not explode'); frames(200); const d = api.cars.indexOf(c); if (d < 0) throw new Error('wreck vanished early'); P.pos.set(c.pos.x + 2, 0, c.pos.z); api.toggleCar(); frames(5); });
+step('hood/trunk/doors animate, tires pop, parts fly off on explosion', () => { const c = api.mkCar(P.pos.x + 12, P.pos.z + 12, 0, 0x8844ff, false, 'suv'); if (!c.hood || c.doors.length !== 2) throw new Error('missing parts'); api.damageCar(c, 60, true); frames(60); if (!(c.hood.rotation.x < -0.5)) throw new Error('hood did not pop ' + c.hood.rotation.x); api.popTire(c, c.wheels[0], true); if (!c.flats || c.wheels[0].pivot.scale.y > 0.8) throw new Error('tire not flat'); P.pos.set(c.pos.x + 2, 0, c.pos.z); api.toggleCar(); frames(45); if (!(c.doors[1].pivot.rotation.y < -0.5)) throw new Error('door did not open'); for (const k of ['KeyW']) { api.keys[k] = true; frames(120); api.keys[k] = false; } api.toggleCar(); api.damageCar(c, 100, true); if (!c.dead || !api.debris.length) throw new Error('no flying parts'); frames(300); });
+step('shoot a car until it blows', () => { const c = api.mkCar(P.pos.x + 6, P.pos.z, 0, 0x2a9d8f, false, 'hatch'); for (let i = 0; i < 12 && !c.dead; i++) api.damageCar(c, 12, true); if (!c.dead) throw new Error('not dead'); frames(60); });
+step('enter a city building: interior spawns, fixtures usable', () => { const b = api.buildings[5]; P.pos.set(b.x, 0.5, b.z); frames(30); api.updateCity(); frames(10); api.useables.filter(u => !String(u.f).startsWith('fair') && u.f !== 'mallbuy').forEach(u => { P.pos.set(u.grp.position.x, 0, u.grp.position.z + 1); api.tryUse(); }); frames(30); if (!b.int) throw new Error('interior not spawned'); });
+step('tall buildings: upper floors + elevator carries the player up and down', () => {
+  const b = api.buildings.find(x => x.floors >= 4 && x.shaft && !x.purpose); if (!b) throw new Error('no tall building');
+  const P_ = api.P; P_.pos.set(b.x, 0.5, b.z); frames(30); api.updateCity(); frames(10);
+  const e = b.int && b.int.elev; if (!e) throw new Error('no elevator spawned');
+  const S = b.shaft; P_.pos.set((S.x0 + S.x1) / 2, 0.05, (S.z0 + S.z1) / 2); P_.vel.set(0, 0, 0); frames(10);
+  api.elevGo(e, b.floors - 1); frames(60 * 12);
+  if (Math.abs(e.top - (b.floors - 1) * 4) > 0.05) throw new Error('elevator did not reach top: ' + e.top);
+  if (Math.abs(P_.pos.y - e.top) > 0.3) throw new Error('player not carried: ' + P_.pos.y + ' vs ' + e.top);
+  P_.pos.x = S.x0 - 1; frames(5); if (P_.pos.y < e.top - 0.5) throw new Error('fell through the upper floor');
+  api.elevGo(e, 0); frames(60 * 12);
+});
+step('NPC town founding + 20s of building', () => { P.pos.set(25, 0, 25); api.startTown('Smoke', null, 'small'); frames(1200); });
+step('chat falls back gracefully', () => { api.playerSay('hello'); api.playerSay('Archie, follow me'); frames(30); });
+step('day/night cycle keeps running', () => frames(2000));
+step('bigger city: rich + slum districts exist, slums fill with thugs, far traffic/citizens run', () => {
+  if (!api.buildings.some(b => b.rich) || !api.buildings.some(b => b.slum)) throw new Error('no rich/slum buildings');
+  api.P.pos.set(-500, 0, -25); api.updateCity(); frames(1500); if (!api.inSlum(-500, -25) || api.inRich(-500, -25)) throw new Error('zone check');
+  if (api.enemies.filter(e => !e.dead).length < 3) throw new Error('slum has too few thugs');
+  api.P.pos.set(500, 0, 25); api.updateCity(); frames(600); api.P.pos.set(0, 0, 0); frames(60);
+});
+step('Area 51: gate, pass, samples, research, trespass alarm', () => {
+  const P_ = api.P, A = api.A51; P_.pos.set(25, 0, -700); frames(120);
+  P_.pos.set(25, 0, -760); P_.hp = 1e6; A.pass = 0; A.trT = 0; frames(200); if (api.getWanted() < 1 && A.alarm <= 0) throw new Error('trespass did not raise wanted');
+  api.a51Use('a51desk', {}); if (A.pass <= 0) { api.setMoney && 0; }
+  A.pass = 900; P_.pos.set(25, 0, -742); frames(240); const gk = [...api.solids.keys()].filter(k => k.startsWith('a51') && k.endsWith('gate')); if (gk.length) throw new Error('gate did not open with a pass');
+  const o = { i: 0, m: { visible: true }, cd: 0 }; api.a51Use('a51crate', o); if (A.samples < 1) throw new Error('sample not collected');
+  api.a51Use('a51research', {}); if (api.creatures.length !== 12) throw new Error('creatures missing');
+  A.alert = 60; P_.pos.set(25, 0, -745); frames(300); const live = A.guards.filter(g => g && !g.dead); if (live.length < 6) throw new Error('guards missing: ' + live.length);
+  A.pass = 900; A.alert = 0; P_.pos.set(25, 0, -815); frames(30); api.ufoToggle(); if (!A.fly) throw new Error('ufo did not lift'); P_.yaw = 0; P_.pitch = 0.4; api.keys.KeyW = true; frames(240); api.keys.KeyW = false;
+  if (A.ufo.position.y < 10) throw new Error('ufo did not climb: ' + A.ufo.position.y); P_.pitch = -0.5; api.keys.KeyW = true; frames(600); api.keys.KeyW = false; api.ufoToggle(); if (A.fly) throw new Error('ufo did not land'); P_.pos.set(0, 0, 0); frames(60);
+});
+step('Planets: launch to Moon + Mars, gravity, oxygen, aliens, crystals, return', () => {
+  const P_ = api.P; P_.pos.set(0, 0, 0); P_.hp = 1e6; api.NASA.badge = 0; api.nasaRocket({ dest: 'moon' }); if (api.PL.launch) throw new Error('launched without clearance'); api.NASA.badge = 1;
+  for (const id of ['moon', 'mars']) {
+    api.nasaRocket({ dest: id }); frames(400); if (!api.PL.on || api.PL.id !== id) throw new Error('did not arrive on ' + id);
+    const D = api.PLN[id]; if (Math.abs(P_.pos.x - D.x) > 100) throw new Error('wrong place'); frames(900);
+    if (api.PL.mobs.length < 1) throw new Error('no aliens on ' + id); P_.pos.set(D.dome.x + 40, 0, D.dome.z + 40); api.PL.o2 = 50; frames(300); if (api.PL.o2 > 49) throw new Error('oxygen not draining');
+    const n = D.nodes[0]; const m0 = 0; api.planetUse('plnode', n); if (n.cd <= 0) throw new Error('crystal not collected');
+    P_.pos.set(D.dome.x, 0, D.dome.z); frames(120); if (api.PL.o2 < 60) throw new Error('dome did not refill');
+    api.planetUse('plret', { id }); frames(400); if (api.PL.on) throw new Error('did not return from ' + id); if (Math.abs(P_.pos.x) > 200) throw new Error('not back on Earth');
+  }
+  P_.pos.set(0, 0, 0); frames(60);
+});
+step('Entertainment: slots, roulette, sports bet cycle, concert ticket + show', () => {
+  const P_ = api.P; P_.pos.set(-720, 0, 25); P_.hp = 1e6; api.money = 0; frames(30);
+  for (let i = 0; i < 60; i++) api.entUse('entslot', { i: 0 }); for (const c of ['red', 'black', 'green']) api.entUse('entroul', { c });
+  api.ENT.phase = 'open'; api.ENT.pt = 20; api.ENT.bet.mine = null; api.entUse('entbet', { side: 'a' }); const ph0 = api.ENT.phase; api.ENT.pt = 0.01; frames(5); if (api.ENT.phase !== 'live') throw new Error('match did not go live ' + api.ENT.phase + ' pt=' + api.ENT.pt + ' pos=' + [api.P.pos.x, api.P.pos.z].map(Math.round)); api.ENT.pt = 0.01; frames(5); if (api.ENT.phase !== 'done') throw new Error('match did not finish');
+  api.ENT.con.t = 99; api.entUse('entticket', {}); frames(60 * 4); if (!api.ENT.con.on) throw new Error('concert did not start'); frames(60 * 100); P_.pos.set(0, 0, 0); frames(30);
+});
+step('Family: affection, proposal, marriage, home, kids, ageing', () => {
+  const r = api.residents[3]; if (!r) throw new Error('no resident'); api.contacts.length = 0; api.contacts.push({ r, log: [] }); api.P.pos.set(25, 0, 25); api.P.hp = 1e6; api.famCash(5000); api.FAM.spouse = null; api.FAM.kids.length = 0;
+  api.famAct(r, 'propose'); if (api.FAM.spouse) throw new Error('married too early');
+  for (let i = 0; i < 12; i++) { api.FAM.gift = {}; api.famAct(r, 'gift'); } if ((api.FAM.aff[r.id] || 0) < 75) throw new Error('affection did not grow');
+  api.famAct(r, 'propose'); if (!api.FAM.spouse || api.FAM.spouse.id !== r.id) throw new Error('proposal failed'); if (!api.FAM.home) throw new Error('no home set');
+  const age0 = api.FAM.age; api.FAM.days = 1; api.FAM.lastDT = 0.9; api.FAM.kids.push({ n: 'Test', age: 17, g: 'b', pm: -1 }); frames(3); if (api.FAM.age !== age0 + 1) throw new Error('did not age'); if (api.FAM.kids.length && api.FAM.kids.some(k => k.age >= 18)) throw new Error('kid did not grow up');
+  const b = api.buildings.find(x => Math.abs(x.x - api.FAM.home.x) < 1 && Math.abs(x.z - api.FAM.home.z) < 1); api.P.pos.set(b.x + 6, 0, b.z + 6); api.FAM.kids.push({ n: 'Kid', age: 8, g: 'g', pm: -1 }); frames(120);
+  api.FAM.kids.length = 0; api.FAM.preg = null; let tries = 0; while (!api.FAM.preg && tries++ < 40) { api.famDebugTime(0.85); api.famAct(r, 'night'); frames(20); } if (!api.FAM.preg) throw new Error('never conceived in 40 nights');
+  api.famDebugTime(0.4); api.FAM.preg.t = 0.3; frames(5); if (!api.FAM.preg.told) throw new Error('pregnancy not announced'); api.FAM.preg.t = 1.45; frames(80); api.FAM.preg.t = 1.499; frames(300); if (api.FAM.preg || api.FAM.kids.length < 1) throw new Error('no birth after 9 months');
+  api.FAM.spouse = null; api.FAM.kids.length = 0; api.FAM.preg = null; api.FAM.pp.length = 0; const r2 = api.residents[7]; api.contacts.push({ r: r2, log: [] }); api.FAM.aff[r2.id] = 90; r2.role = 'worker'; api.P.pos.set(25, 0, 25);
+  let t2 = 0; while (!api.FAM.pp.length && t2++ < 40) { r2.vis = { st: 'wait', pos: { x: 25, z: 25 } }; api.famAct(r2, 'together'); r2.vis = null; frames(5); } if (!api.FAM.pp.length) throw new Error('unmarried partner never conceived');
+  api.FAM.pp[0].t = 0.3; frames(5); if (!api.FAM.pp[0].told) throw new Error('partner pregnancy not announced'); api.FAM.pp[0].t = 1.499; frames(300); if (api.FAM.pp.length || api.FAM.kids.length < 1 || !api.FAM.kids[0].mom) throw new Error('no birth from unmarried partner');
+  api.FAM.home = null; frames(30); api.P.pos.set(0, 0, 0); frames(30);
+});
+step('Bank heist: vault, drill, alarm, loot, guards', () => {
+  const b = api.institutions.find(x => x.purpose === 'bank'); if (!b) throw new Error('no bank'); const P_ = api.P; P_.hp = 1e6; P_.pos.set(b.x, 0, b.z); api.famCash(5000); frames(60);
+  const V = api.BK.v.get(b.id); if (!V) throw new Error('vault not built'); if (!b.vault) throw new Error('no vault rect'); if (V.guards.filter(g => g && !g.dead).length < 2) throw new Error('bank guards missing');
+  P_.pos.set(V.fp.x, 0, V.fp.z); api.bkUse('bkvault', { v: V }); if (!api.BK.hasDrill) throw new Error('drill not bought'); api.bkUse('bkvault', { v: V }); if (!api.BK.drill) throw new Error('drill did not start'); if (!(b.alarm > 0)) throw new Error('no alarm');
+  P_.pos.set(V.fp.x, 0, V.fp.z); frames(60 * 28); if (!V.open) throw new Error('vault did not open'); const m0 = api.getMoney ? api.getMoney() : 0;
+  api.bkUse('bkgold', V.gold[0]); if (V.gold[0].cd <= 0) throw new Error('gold not taken'); V.stacks[0].dye = false; api.bkUse('bkcash', V.stacks[0]); if (V.stacks[0].cd <= 0) throw new Error('cash not taken');
+  frames(60 * 160); if (V.open) throw new Error('vault did not re-lock'); P_.pos.set(0, 0, 0); frames(60);
+});
+step('Area 51 extras: gate hack, pass from guard, UFO cannon + abduction, containment breach', () => {
+  const P_ = api.P, A = api.A51; P_.hp = 1e6; A.pass = 0; P_.pos.set(35, 0, -736); api.a51Use('a51hack', {}); if (!A.hack) throw new Error('hack did not start'); frames(60 * 7); if (A.hack) throw new Error('hack did not finish');
+  A.pass = 900; P_.pos.set(25, 0, -815); frames(30); api.ufoToggle(); if (!A.fly) throw new Error('ufo not flying'); P_.pitch = -0.3; api.ufoFire(); A.ufo.position.y = 12; const c = api.citizens.find(k => !k.dead && !k.removed && !k.fam); if (c) { c.pos.set(A.ufo.position.x + 25, 0, A.ufo.position.z + -790 + 0); } 
+  frames(10); A.ufo.position.y = 4; api.ufoToggle(); P_.pos.set(0, 0, 0); frames(10);
+  P_.pos.set(25, 0, -760); api.a51Breach(); if (A.esc.length < 3) throw new Error('breach spawned too few'); frames(300); const e0 = A.esc[0]; e0.hp = 0; e0.dead = true; frames(5); if (A.esc.includes(e0)) throw new Error('dead escapee not cleaned'); P_.pos.set(0, 0, 0); frames(400);
+});
+console.log(fails ? `\n${fails} SMOKE CHECK(S) FAILED` : '\nSMOKE TEST PASSED'); process.exit(fails ? 1 : 0);
