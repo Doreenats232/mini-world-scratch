@@ -265,7 +265,6 @@ export default function App() {
         </div>
         <button className="playbtn" onClick={play}>▶ Play</button>
         <button className="ghostbtn" style={{ marginTop: 14 }} onClick={() => { if (confirm("Delete your saved world and start fresh?")) MW()?.newGame?.(); }}>New game</button>
-        <a className="ghostbtn" style={{ marginTop: 8, textDecoration: "none", display: "inline-flex", alignItems: "center", justifyContent: "center" }} href="./mini-world-main.zip" download="mini-world-main.zip">⬇ Download full project (.zip)</a>
         <div className="features">{FEATURES.map((f) => <span className="chip" key={f}>{f}</span>)}</div>
         {!isTouch && (
           <div className="controls-grid">
@@ -294,7 +293,6 @@ export default function App() {
           </label>
           <button className="ghostbtn" style={{ marginTop: 18 }} onClick={() => document.documentElement.requestFullscreen?.()}>Fullscreen</button>
           <button className="ghostbtn" onClick={() => { MW()?.saveNow?.(); resume(); }}>Save game</button>
-          <a className="ghostbtn" style={{ textDecoration: "none", display: "flex", alignItems: "center", justifyContent: "center" }} href="./mini-world-main.zip" download="mini-world-main.zip">⬇ Download project (.zip)</a>
           <button className="ghostbtn danger" onClick={() => { if (confirm("Delete your saved world and start fresh?")) MW()?.newGame?.(); }}>New game</button>
           <div className="credit" style={{ position: "static", marginTop: 16 }}>Press Esc to resume · F3 shows performance stats</div>
         </div>
