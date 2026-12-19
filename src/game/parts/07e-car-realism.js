@@ -1,7 +1,7 @@
 // ---------- CAR REALISM: pedals, real steering, grip and friction, brake/reverse lights, a steering wheel that turns, and a driver who walks to the door, pulls it open, climbs in and shuts it (and does the same to get out) ----------
 let leaving = null;
 const _qa = new THREE.Quaternion(), _AXX = new V3(1, 0, 0), WHEELMAT = new THREE.MeshLambertMaterial({ color: 0x202226 });
-const CGLOW = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 30); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv); })();
+const CGLOW = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'); if (!x) return null; const g = x.createRadialGradient(32, 32, 2, 32, 32, 30); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv); })();
 const _sst = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 
 // ----- car measurements (works for the box cars and the real 3D cars) -----
