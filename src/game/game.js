@@ -2020,7 +2020,7 @@ function carFeat(c) {
 const carCargo = c => c.cargo || (c.cargo = { water: 0, repair: 0, medkit: 0, cash: 0 });
 const carCargoN = c => { const g = carCargo(c); return g.water + g.repair + g.medkit + g.cash; };
 const bagTake = k => { if (ADMIN && ADMIN.on) return true; if (BAG[k] > 0) { BAG[k]--; bagHud(); return true; } return false; };
-const _bagEl = document.createElement('div'); _bagEl.style.cssText = 'position:fixed;left:14px;top:178px;z-index:49;font:600 12px system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none;white-space:nowrap'; document.body.appendChild(_bagEl);
+const _bagEl = document.createElement('div'); _bagEl.style.cssText = 'position:fixed;left:14px;top:178px;z-index:49;font:600 12px system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none;white-space:nowrap'; document.body.appendChild(_bagEl); _bagEl.id = 'bagchip';
 function bagHud() { const s = BAGITEMS.filter(b => b[0] !== 'cash' && BAG[b[0]] > 0).map(b => b[1] + BAG[b[0]]).join('  '); _bagEl.textContent = s ? 'Bag  ' + s + (isTouch ? '' : '   (H = medkit)') : ''; }
 bagHud();
 
@@ -2141,7 +2141,7 @@ function carHeatTick(dt) {
 }
 let _eh = null, _ehT = 0;
 function engHud(c) {
-  if (!_eh) { _eh = document.createElement('div'); _eh.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:40;padding:5px 14px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font:700 13px system-ui,sans-serif;pointer-events:none;display:none;white-space:nowrap'; document.body.appendChild(_eh); }
+  if (!_eh) { _eh = document.createElement('div'); _eh.id = 'engtemp'; _eh.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:40;padding:5px 14px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font:700 13px system-ui,sans-serif;pointer-events:none;display:none;white-space:nowrap'; document.body.appendChild(_eh); }
   _ehT -= 1 / 60; if (_ehT > 0) return; _ehT = 0.15; const t = c.temp, col = t > 118 ? '#ff4d3d' : t > 102 ? '#ffb02e' : '#7fe08a';
   _eh.innerHTML = '<span style="color:' + col + '">🌡 ' + Math.round(t) + '°C</span> <span style="display:inline-block;width:80px;height:7px;border-radius:4px;background:#333;vertical-align:middle;overflow:hidden"><span style="display:block;height:100%;width:' + Math.max(4, Math.min(100, (t - 40) / 100 * 100)) + '%;background:' + col + '"></span></span>' + (c.engDead ? ' <span style="color:#ff4d3d">ENGINE DEAD</span>' : t > 118 ? ' <span style="color:#ff4d3d">OVERHEATING</span>' : '');
   _eh.style.display = 'block';
@@ -6475,7 +6475,7 @@ function glbFrameTick(dt) {
 // Your real money is kept aside and restored when you turn it off.
 var ADMIN = { on: 0, money: 0 };
 const _adminPill = document.createElement('div');
-_adminPill.textContent = 'ADMIN';
+_adminPill.textContent = 'ADMIN'; _adminPill.id = 'adminpill';
 _adminPill.style.cssText = 'position:fixed;left:14px;top:150px;z-index:50;padding:4px 10px;border-radius:999px;background:#d4112e;color:#fff;font:700 12px system-ui,sans-serif;letter-spacing:1px;display:none;pointer-events:none';
 document.body.appendChild(_adminPill);
 function adminLabel() { const b = $('adminbtn'); if (b) b.textContent = 'Admin mode: ' + (ADMIN.on ? 'ON' : 'OFF'); _adminPill.style.display = ADMIN.on ? 'block' : 'none'; }
@@ -6561,7 +6561,7 @@ function buildSpace() {
   for (const m of [SP.earth, SP.clouds, SP.atmo, SP.moon]) { m.userData.noCull = true; m.userData.noShadow = true; m.frustumCulled = false; m.visible = false; scene.add(m); }
   SP.atmo.renderOrder = 5; SP.clouds.renderOrder = 4;
   const el = document.createElement('div'); el.style.cssText = 'position:fixed;left:50%;top:62px;transform:translateX(-50%);z-index:40;padding:6px 16px;border-radius:999px;background:rgba(0,0,0,.5);color:#fff;font:600 13px system-ui,sans-serif;display:none;pointer-events:none;white-space:nowrap';
-  document.body.appendChild(el); SP.hud = el;
+  el.id = 'spacehud'; document.body.appendChild(el); SP.hud = el;
 }
 // the UFO gets faster the higher it goes, and slows down again near the ground and near the Moon
 function ufoBoost(alt, W) {

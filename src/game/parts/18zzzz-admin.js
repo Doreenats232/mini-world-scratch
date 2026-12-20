@@ -3,7 +3,7 @@
 // Your real money is kept aside and restored when you turn it off.
 var ADMIN = { on: 0, money: 0 };
 const _adminPill = document.createElement('div');
-_adminPill.textContent = 'ADMIN';
+_adminPill.textContent = 'ADMIN'; _adminPill.id = 'adminpill';
 _adminPill.style.cssText = 'position:fixed;left:14px;top:150px;z-index:50;padding:4px 10px;border-radius:999px;background:#d4112e;color:#fff;font:700 12px system-ui,sans-serif;letter-spacing:1px;display:none;pointer-events:none';
 document.body.appendChild(_adminPill);
 function adminLabel() { const b = $('adminbtn'); if (b) b.textContent = 'Admin mode: ' + (ADMIN.on ? 'ON' : 'OFF'); _adminPill.style.display = ADMIN.on ? 'block' : 'none'; }
