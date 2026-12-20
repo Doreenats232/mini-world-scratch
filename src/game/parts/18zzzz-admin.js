@@ -16,7 +16,7 @@ function adminSet(on) {
 }
 function adminTick(dt) {
   if (!ADMIN.on) return;
-  money = 999999999;
+  money = 999999999; BAG.water = Math.max(BAG.water, 5); BAG.repair = Math.max(BAG.repair, 3);
   P.hp = maxHp();
   if (wanted) { wanted = 0; hudStars(); }
   if (cops.length) clearCops();
