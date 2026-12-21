@@ -51,12 +51,13 @@ function maybeGiveNumber(r, c) {
   return true;
 }
 function resStatus(r) {
-  if (r.vis) return { go: 'on my way to you', toDoor: 'outside your place', wait: 'outside your place', back: 'heading back home' }[r.vis.st];
+  if (r.vis) return { cmd: 'doing what you asked', go: 'on my way to you', toDoor: 'outside your place', wait: 'outside your place', back: 'heading back home' }[r.vis.st];
   return { home: 'at home', work: 'at work at ' + r.workName, toWork: 'on the road to work', toHome: 'on my way home' }[r.st] || 'around';
 }
 function nearestBld(p, except) { let best = null, bd = 1e9; for (const b of buildings) { if (b === except) continue; const d = Math.hypot(b.x - p.x, b.z - p.z); if (d < bd) { bd = d; best = b; } } return best; }
 function phoneMsg(r, kind, txt) {
   const c = contactOf(r); if (!c) return; const say = (t, ms = 900) => setTimeout(() => phoneNotify(r, t), ms);
+  if (txt) { c.log.push('You: ' + txt); if (brainTry(r, txt)) { renderPhone(); return; } c.log.pop(); }
   const out = txt || { how: 'How are you?', where: 'Where are you?', come: 'Come to my place', call: '📞 Calling...' }[kind]; c.log.push('You: ' + out); c.last = Date.now(); renderPhone();
   if (kind === 'call') return say('Hello? It\'s ' + r.name + '. I\'m ' + resStatus(r) + '.', 1500);
   if (kind === 'how') { const f = { teacher: 'Busy with my students!', student: 'Exams are stressing me out.', suit: 'Meetings all day...', worker: 'Hard work, but fine.' }[r.role]; return say(pick(['Doing great, thanks! You?', 'Can\'t complain!', 'Tired but fine.', f || 'All good!'])); }
@@ -86,6 +87,8 @@ function visPlace(r, w, dt, stand) {
 }
 function updateVisit(r, dt) {
   const v = r.vis;
+  if (r.c && (r.c.dead || r.c.fleeT > 0 || r.c.downT > 0) && v.st === 'cmd') { r.vis = null; return; }
+  if (v.st === 'cmd') return brainMove(r, dt);
   if (r.car && (r.car === inCar || r.car.dead || r.car.stolen)) { r.car = null; r.vis = null; r.out = 40; return; }
   if (r.c && r.c.dead) { r.c = null; r.vis = null; r.out = 60; return; }
   if (r.c && (r.c.fleeT > 0 || r.c.downT > 0)) { r.vis = null; return; }

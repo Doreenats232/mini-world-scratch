@@ -2682,7 +2682,7 @@ function fallbackChat(m) {
   else if (/who are you|your name/.test(t)) reply = `I'm ${n.name}, the ${n.role}.`;
   else if (/thank/.test(t)) reply = 'Anytime!';
   else if (/help|what can you/.test(t)) reply = 'Try: follow me, guard me, build a house, build a town, get wood/stone/sand, stop.';
-  else reply = REL.key ? 'My head is fuzzy, try again in a moment.' : 'Add your relay key in settings (⚙) so I can think properly. Until then I can follow, guard, gather or build a hut.';
+  else reply = REL.key ? 'My head is fuzzy, try again in a moment.' : 'I can follow, guard, gather or build a hut. Just ask.';
   say(n, reply);
 }
 function playerSay(text, who = 'You') {
@@ -2691,6 +2691,7 @@ function playerSay(text, who = 'You') {
   if (net.client) { logLine('You: ' + text, 'me'); netSend({ t: 'npcchat', text }); return; }
   const mt = text.match(/^@?(archie|mason|ranger)\b[\s,:]*/i), to = mt ? mt[1].toLowerCase() : 'everyone';
   logLine(who + ': ' + text, 'me');
+  if (!mt) { const c = citizens.find(x => x.res && !x.dead && Math.hypot(x.pos.x - P.pos.x, x.pos.z - P.pos.z) < 6); if (c && brainTry(c.res, text, true)) return; }
   const m = { to, text: mt ? text.slice(mt[0].length) || text : text };
   if (!REL.key || aiFail >= 3) fallbackChat(m); else { pendingMsg = m; const tn = npcs.find(x => x.id === m.to) || nearestNpc(P.pos); tn.bub.textContent = '💭 …'; tn.bubT = 40; const id = ++chatSeq; chatWaiting = id; setTimeout(() => { if (chatWaiting === id) { chatWaiting = 0; if (pendingMsg === m) pendingMsg = null; logLine('⏳ The AI is slow right now, answering with my simple brain.', 'ev'); fallbackChat(m); } }, 40000); }
 }
@@ -3866,12 +3867,13 @@ function maybeGiveNumber(r, c) {
   return true;
 }
 function resStatus(r) {
-  if (r.vis) return { go: 'on my way to you', toDoor: 'outside your place', wait: 'outside your place', back: 'heading back home' }[r.vis.st];
+  if (r.vis) return { cmd: 'doing what you asked', go: 'on my way to you', toDoor: 'outside your place', wait: 'outside your place', back: 'heading back home' }[r.vis.st];
   return { home: 'at home', work: 'at work at ' + r.workName, toWork: 'on the road to work', toHome: 'on my way home' }[r.st] || 'around';
 }
 function nearestBld(p, except) { let best = null, bd = 1e9; for (const b of buildings) { if (b === except) continue; const d = Math.hypot(b.x - p.x, b.z - p.z); if (d < bd) { bd = d; best = b; } } return best; }
 function phoneMsg(r, kind, txt) {
   const c = contactOf(r); if (!c) return; const say = (t, ms = 900) => setTimeout(() => phoneNotify(r, t), ms);
+  if (txt) { c.log.push('You: ' + txt); if (brainTry(r, txt)) { renderPhone(); return; } c.log.pop(); }
   const out = txt || { how: 'How are you?', where: 'Where are you?', come: 'Come to my place', call: '📞 Calling...' }[kind]; c.log.push('You: ' + out); c.last = Date.now(); renderPhone();
   if (kind === 'call') return say('Hello? It\'s ' + r.name + '. I\'m ' + resStatus(r) + '.', 1500);
   if (kind === 'how') { const f = { teacher: 'Busy with my students!', student: 'Exams are stressing me out.', suit: 'Meetings all day...', worker: 'Hard work, but fine.' }[r.role]; return say(pick(['Doing great, thanks! You?', 'Can\'t complain!', 'Tired but fine.', f || 'All good!'])); }
@@ -3901,6 +3903,8 @@ function visPlace(r, w, dt, stand) {
 }
 function updateVisit(r, dt) {
   const v = r.vis;
+  if (r.c && (r.c.dead || r.c.fleeT > 0 || r.c.downT > 0) && v.st === 'cmd') { r.vis = null; return; }
+  if (v.st === 'cmd') return brainMove(r, dt);
   if (r.car && (r.car === inCar || r.car.dead || r.car.stolen)) { r.car = null; r.vis = null; r.out = 40; return; }
   if (r.c && r.c.dead) { r.c = null; r.vis = null; r.out = 60; return; }
   if (r.c && (r.c.fleeT > 0 || r.c.downT > 0)) { r.vis = null; return; }
@@ -4035,6 +4039,76 @@ function askUiTick() {
   ASKUI.el.style.display = show ? 'block' : 'none'; if (show) ASKUI.b.textContent = '📱 Ask ' + String((c.res || c._askRes || c).name || 'them').split(' ')[0] + ' for a number (Y)' + (askAdmin() ? ' · ADMIN: always works' : '');
 }
 setInterval(askUiTick, 150);
+
+// ---------- NPC brain: built in, no API. Understands requests, remembers them, and really does them ----------
+const brMem = r => r.mem || (r.mem = { task: null, bought: {}, pleads: 0 });
+function brPos(r) {
+  if (r.vis && r.vis.pos) return r.vis.pos.clone();
+  if (r.c) return r.c.pos.clone();
+  if (r.car) return r.car.pos.clone();
+  const b = r.st === 'work' ? r.wb : r.hb; return new V3(b.x, 0, b.z);
+}
+function brSay(r, t, face) { if (face && r.c) citizenSay(r.c, t); else phoneNotify(r, t); }
+function brStart(r, task) {
+  const pos = brPos(r); unmatRes(r);
+  r.vis = { st: 'cmd', pos, h: 0, t: 0, task }; brMem(r).task = task;
+}
+function brainTry(r, text, face) {
+  const t = ' ' + String(text).toLowerCase().replace(/[^a-z0-9' ]/g, ' ').replace(/\s+/g, ' ') + ' ', m = brMem(r);
+  const reply = s => { if (face) brSay(r, s, true); else setTimeout(() => brSay(r, s), 900); return true; };
+  const please = /\b(please|pls|plz|come on|for me|i beg)\b/.test(t);
+  // questions about what I was asked to do
+  if (/\bdid (you|u)\b/.test(t)) {
+    const item = Object.keys(m.bought).pop();
+    if (m.task && m.task.kind === 'buy') return reply(m.task.got ? 'Yes, I got the ' + m.task.item + '.' : "Not yet, I'm on my way to buy the " + m.task.item + '.');
+    if (/\b(buy|bought|get|got)\b/.test(t)) {
+      if (item) return reply('Yes, I bought the ' + item + '.');
+      return reply("No, I haven't. You can ask me: buy bread.");
+    }
+    return reply(m.task ? "I'm still on it." : "I don't remember you asking me that.");
+  }
+  if (/\b(stop|never mind|nevermind|you can go|go home|bye)\b/.test(t)) {
+    if (!r.vis) return reply('Okay, see you.');
+    const from = nearestBld(brPos(r)); unmatRes(r); r.vis = { st: 'back', el: 0, rt: buildRoute(from, r.hb), dst: from, retries: 0, wait: 0 }; m.task = null;
+    return reply('Okay, heading home.');
+  }
+  let task = null, yes = '';
+  const buy = t.match(/\bbuy (?:me )?(?:a |an |some |the )?([a-z ]+?) $/);
+  if (buy) {
+    const shop = buildings.filter(b => b.purpose === 'market').sort((a, b) => brPos(r).distanceTo(new V3(a.x, 0, a.z)) - brPos(r).distanceTo(new V3(b.x, 0, b.z)))[0];
+    if (!shop) return reply("I don't know any shop.");
+    task = { kind: 'buy', item: buy[1].trim(), x: shop.x, z: shop.z, got: false }; yes = "Okay, I'll go and buy " + task.item + '.';
+  } else if (/\btree\b/.test(t) && /\b(wait|go|stand|meet|be)\b/.test(t)) {
+    const n = nearestNode(P.pos, 'wood'); if (!n) return reply("I don't see a tree.");
+    task = { kind: 'go', x: n.pos.x + 1.5, z: n.pos.z, place: 'the tree' }; yes = "Okay, I'll wait by that tree.";
+  } else if (/\b(my (place|house|home)|our (place|house|home))\b/.test(t)) {
+    const b = myHomeB(); if (!b) return reply("I don't know where you live.");
+    task = { kind: 'go', x: b.x, z: b.z + 6, place: 'your place' }; yes = "Alright, I'll go to your place and wait.";
+  } else if (/\b(follow|walk|come with|let's go|lets go)\b/.test(t)) {
+    task = { kind: 'follow' }; yes = /walk/.test(t) ? 'A walk sounds nice. Lead the way!' : 'Right behind you.';
+  } else if (/\b(wait here|stay here|wait for me|stay there|wait there)\b/.test(t)) {
+    task = { kind: 'go', x: P.pos.x + 1.5, z: P.pos.z, place: 'here' }; yes = "Okay, I'll wait right here.";
+  }
+  if (!task) return false;
+  // they can say no: it depends on affection, the hour, work, and how nicely you ask
+  const like = FAM.aff[r.id] || 0; if (please) m.pleads++;
+  const score = 0.6 + like / 200 + m.pleads * 0.25 - (r.st === 'work' ? 0.35 : 0) - (dayLight < 0.25 ? 0.35 : 0);
+  if (score < 0.5) return reply(r.st === 'work' ? "I'm at work right now... I can't just leave." : "It's late. I'd rather not.");
+  m.pleads = 0; if (task.kind === 'buy') delete m.bought[task.item];
+  brStart(r, task); return reply(yes);
+}
+function brainMove(r, dt) {
+  const v = r.vis, k = v.task; let x = k.x, z = k.z, near = 1.2, sp = 2.6;
+  if (k.kind === 'follow') { x = P.pos.x; z = P.pos.z; near = 2.5; sp = 5; }
+  const dx = x - v.pos.x, dz = z - v.pos.z, d = Math.hypot(dx, dz), moving = d > near;
+  if (moving) { v.h = Math.atan2(dx, dz); const s = Math.min(d, sp * dt); v.pos.x += dx / d * s; v.pos.z += dz / d * s; }
+  visPlace(r, { x: v.pos.x, z: v.pos.z, h: v.h, m: 'walk' }, dt, !moving);
+  if (moving) return;
+  if (k.kind === 'buy' && !k.got) {
+    k.got = true; r.mem.bought[k.item] = true; phoneNotify(r, 'Got the ' + k.item + '. Bringing it to you.'); k.kind = 'follow';
+    r.mem.task = null;
+  } else if (k.kind === 'go' && !k.there) { k.there = true; phoneNotify(r, "I'm at " + k.place + ', waiting.'); }
+}
 
 // ---- police stations: patrol cars roll out, officers arrest thugs and take them to the station ----
 const PATROL_SP = 13;
