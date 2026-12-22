@@ -303,6 +303,15 @@ step('Family: affection, proposal, marriage, home, kids, ageing', () => {
   api.FAM.pp[0].t = 0.3; frames(5); if (!api.FAM.pp[0].told) throw new Error('partner pregnancy not announced'); api.FAM.pp[0].t = 1.499; frames(300); if (api.FAM.pp.length || api.FAM.kids.length < 1 || !api.FAM.kids[0].mom) throw new Error('no birth from unmarried partner');
   api.FAM.home = null; frames(30); api.P.pos.set(0, 0, 0); frames(30);
 });
+step('Cheating: affair while married, caught, apology, divorce; kids cannot be asked for numbers', () => {
+  const a = api.residents[3], b = api.residents.find(x => x.id !== a.id && x.id % 3 !== 0), F = api.FAM, rnd = Math.random, sp = F.spouse; api.contacts.length = 0; api.contacts.push({ r: a, log: [] }, { r: b, log: [] });
+  try { api.adminSet(1); api.askNumber({ pos: api.P.pos.clone(), dead: false, job: 'kid', name: 'Kid' }); api.adminSet(0); if (api.contacts.length !== 2) throw new Error('a child gave a number');
+    F.spouse = { id: a.id, name: a.name }; F.aff[b.id] = 90; F.sus = 0; F.caught = 0; F.strikes = 0; F.gift = {}; api.famCash(5000); Math.random = () => 0.99;
+    api.famAct(b, 'propose'); if (F.spouse.id !== a.id) throw new Error('married twice');
+    for (let i = 0; i < 12; i++) { F.gift = {}; api.famAct(b, 'gift'); } if (!F.caught) throw new Error('never caught');
+    F.gift = {}; for (let i = 0; i < 12 && F.spouse; i++) { F.gift = {}; api.famAct(b, 'gift'); } if (F.spouse) throw new Error('no divorce on second offence');
+  } finally { Math.random = rnd; F.spouse = sp; F.caught = 0; F.sus = 0; F.strikes = 0; }
+});
 step('Bank heist: vault, drill, alarm, loot, guards', () => {
   const b = api.institutions.find(x => x.purpose === 'bank'); if (!b) throw new Error('no bank'); const P_ = api.P; P_.hp = 1e6; P_.pos.set(b.x, 0, b.z); api.famCash(5000); frames(60);
   const V = api.BK.v.get(b.id); if (!V) throw new Error('vault not built'); if (!b.vault) throw new Error('no vault rect'); if (V.guards.filter(g => g && !g.dead).length < 2) throw new Error('bank guards missing');
