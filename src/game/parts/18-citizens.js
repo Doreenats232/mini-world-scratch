@@ -202,6 +202,7 @@ function citizenStep(c, dt) {
   c.t += dt; const dp = dist2(c.pos, P.pos); c.speakT -= dt;
   if (c.downT > 0) { c.downT -= dt; if (c.kv) { c.pos.x += c.kv.x * dt; c.pos.z += c.kv.z * dt; c.kv.multiplyScalar(Math.max(0, 1 - dt * 4)); } if (c.downT <= 0) scareOne(c, P.pos, 6); return; }
   if (c.fight) { fightStep(c, dt); return; }
+  if (c.indoor && c.fleeT <= 0) { if (c.faceT > 0 && !c.lying) { c.faceT -= dt; c.yaw = Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z); animStand(c); return; } indoorStep(c, dt); return; }
   if (c.state === 'inside') { c.t2 -= dt; if (c.t2 <= 0) { c.hidden = false; c.g.visible = true; c.pos.copy(c.tgt); c.state = 'walk'; c.resnap = true; } return; }
   if (c.fleeT <= 0 && clock - c.chk > 0.5) { c.chk = clock; const e = nearestEnemy(c.pos, 9); if (e) scareOne(c, e.pos, 5); else if (inCar && Math.abs(inCar.speed) > 8 && dist2(inCar.pos, c.pos) < 11) scareOne(c, inCar.pos, 3); }
   if (c.fleeT > 0) { c.fleeT -= dt; const dx = c.pos.x - c.from.x, dz = c.pos.z - c.from.z, d = Math.hypot(dx, dz) || 1; c.pos.x += dx / d * 6.5 * dt; c.pos.z += dz / d * 6.5 * dt; c.yaw = Math.atan2(dx, dz); animWalk(c, 6.5, dt, 1.1); if (c.fleeT <= 0) c.resnap = true; return; }
@@ -214,7 +215,7 @@ function citizenStep(c, dt) {
       const jog = c.job === 'jogger', sp = jog ? 6.2 : c.job === 'cyclist' ? 5.6 : c.job === 'sweeper' ? 1.4 : 2.6 + (c.id % 5) * 0.2;
       if (c.state === 'toDoor') { if (moveToward(c, c.tgt, 3.2, dt)) { c.state = 'inside'; c.hidden = true; c.g.visible = false; c.t2 = 15 + Math.random() * 25; if (c.dog) c.dog.visible = false; } animWalk(c, 3.2, dt); break; }
       roadStep(c, dt, sp); animWalk(c, sp, dt, jog ? 1.2 : 0.8); if (c.job === 'cyclist') { c.aL.rotation.x = c.aR.rotation.x = -1.0; } if (c.job === 'sweeper') c.aR.rotation.x = -0.9 + Math.sin(c.t * 4) * 0.35;
-      if (!jog && c.job !== 'cyclist' && (c.doorT -= dt) <= 0) { c.doorT = 8 + Math.random() * 12; if (Math.random() < (c.job === 'shopper' ? 0.9 : 0.2)) { const b = nearestDoor(c.pos, 22); if (b) { c.state = 'toDoor'; c.tgt = doorPt(b); } } }
+      if (!jog && c.job !== 'cyclist' && (c.doorT -= dt) <= 0) { c.doorT = 8 + Math.random() * 12; if (false) { const b = nearestDoor(c.pos, 22); if (b) { c.state = 'toDoor'; c.tgt = doorPt(b); } } }
       break;
     }
     case 'watcher': if (c.site.status === 'complete') { c.cheer = (c.cheer || 0) + dt; animStand(c); c.aL.rotation.x = c.aR.rotation.x = -2.6 + Math.sin(c.t * 14) * 0.5; if (!c.clapped) { c.clapped = true; citizenSay(c, pick(['Bravo!', 'Beautiful!', 'What a building!'])); } if (c.cheer > 6) { c.job = 'walker'; c.isStatic = false; c.resnap = true; c.doorT = 5; } } else { animStand(c); c.yaw = Math.atan2(c.site.x - c.pos.x, c.site.z - c.pos.z); } break;
@@ -250,9 +251,12 @@ function updateCitizens(dt) {
   citT -= dt; if (citT <= 0) { citT = 0.15; manageCitizens(); }
   for (let i = citizens.length - 1; i >= 0; i--) {
     const c = citizens[i]; if (!c || c.dead) continue;
-    citizenStep(c, dt);
+    const px = c.pos.x, pz = c.pos.z; citizenStep(c, dt);
+    if (c.fleeT > 0 || c.downT > 0) { c.lying = c.sit = false; c.yoff = c.indoor ? 0 : c.yoff; }
+    if ((!c.indoor || c.fleeT > 0) && (c.pos.x !== px || c.pos.z !== pz) && navHit(c.pos.x, c.pos.z, 0.25) && !navHit(px, pz, 0.25)) { // walls stop people: slide along them
+      if (!navHit(c.pos.x, pz, 0.25)) c.pos.z = pz; else if (!navHit(px, c.pos.z, 0.25)) c.pos.x = px; else { c.pos.x = px; c.pos.z = pz; } }
     let dr = c.yaw - c.vyaw; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); c.vyaw += dr * Math.min(1, dt * 8);
-    c.lieA = (c.lieA || 0) + (((c.downT || 0) > 0 ? 1 : 0) - (c.lieA || 0)) * Math.min(1, dt * 10); c.g.rotation.order = 'YXZ';
+    c.lieA = (c.lieA || 0) + (((c.downT || 0) > 0 || c.lying ? 1 : 0) - (c.lieA || 0)) * Math.min(1, dt * 10); c.g.rotation.order = 'YXZ';
     c.g.position.set(c.pos.x, (c.sit ? -0.3 : 0) + (c.yoff || 0) + (c.bounce || 0) + c.lieA * 0.25, c.pos.z); c.g.rotation.y = c.vyaw; c.g.rotation.x = -c.lieA * 1.5;
     if (c.bike) { c.bike.position.set(c.pos.x, 0, c.pos.z); c.bike.rotation.y = c.vyaw; c.bike.visible = !c.hidden; }
     if (c.dog && !c.hidden) { const fx = Math.sin(c.vyaw), fz = Math.cos(c.vyaw); c.dog.position.x += (c.pos.x - fx * 1.4 + fz * 0.6 - c.dog.position.x) * Math.min(1, dt * 4); c.dog.position.z += (c.pos.z - fz * 1.4 - fx * 0.6 - c.dog.position.z) * Math.min(1, dt * 4); c.dog.rotation.y = c.vyaw; }

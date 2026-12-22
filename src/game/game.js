@@ -3037,7 +3037,7 @@ function updateDoors(dt) {
   for (const d of doors) {
     const cx = d.cx * 2 + 1, cz = d.cz * 2 + 1, cy = d.cy * 2; let near = false;
     const chk = p => { if (Math.abs(p.x - cx) < 3.2 && Math.abs(p.z - cz) < 3.2 && Math.abs(p.y - cy) < 3) near = true; };
-    if (!inCar) chk(P.pos); for (const n of npcs) chk(n.pos); for (const e of enemies) if (!e.dead) chk(e.pos); for (const e of cops) if (!e.dead) chk(e.pos);
+    if (!inCar) chk(P.pos); for (const n of npcs) chk(n.pos); for (const c of citizens) if (c.res && !c.hidden) chk(c.pos); for (const e of enemies) if (!e.dead) chk(e.pos); for (const e of cops) if (!e.dead) chk(e.pos);
     d.open += ((near ? 1 : 0) - d.open) * Math.min(1, dt * 8); d.pivot.rotation.y = d.open * 1.55;
     if (d.open > 0.5 && d.solid) { solids.delete('d' + d.k); d.solid = false; } else if (d.open <= 0.5 && !d.solid) { solids.set('d' + d.k, d.box); d.solid = true; }
   }
@@ -3092,8 +3092,8 @@ function mkCityDoor(b) {
 }
 function spawnInterior(b) {
   let sd = (b.id * 7919 + 13) % 2147483647 || 1; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  const kind = b.purpose ? ({ school: 'school', university: 'prison', company: 'office', nasa: 'prison', mall: 'prison', myhome: 'myhome', market: 'store', diner: 'cafe', police: 'office', bank: 'office', prison: 'prison' })[b.purpose] : ['home', 'office', 'store', 'cafe'][Math.floor(r() * 4)], groups = [], PI = Math.PI, crowd = [];
-  const put = (type, x, z, rot) => { if (b.purpose === 'myhome') (b.spots = b.spots || {})[type] = { x, z, rot }; if (b.vault && x > b.vault.x0 && x < b.vault.x1 && z > b.vault.z0 && z < b.vault.z1) return; if (b.shaft && x > b.shaft.x0 - 1 && x < b.shaft.x1 + 1 && z > b.shaft.z0 - 1 && z < b.shaft.z1 + 1) return; const g = new THREE.Group(); mkFurn(type, g); g.position.set(x, 0, z); g.rotation.y = rot; scene.add(g); groups.push(g); if (USEF.has(type)) regUse(g, type, b); };
+  const kind = !b.purpose && isHomeB(b) ? 'home' : b.purpose ? ({ school: 'school', university: 'prison', company: 'office', nasa: 'prison', mall: 'prison', myhome: 'myhome', market: 'store', diner: 'cafe', police: 'office', bank: 'office', prison: 'prison' })[b.purpose] : ['home', 'office', 'store', 'cafe'][Math.floor(r() * 4)], groups = [], PI = Math.PI, crowd = [];
+  const furnBoxes = []; const put = (type, x, z, rot) => { if (b.purpose === 'myhome' || kind === 'home') (b.spots = b.spots || {})[type] = { x, z, rot }; if (!['rug', 'chair', 'lamp', 'bed', 'sofa', 'tv'].includes(type)) furnBoxes.push(new THREE.Box3(new V3(x - 0.35, 0, z - 0.35), new V3(x + 0.35, 1, z + 0.35))); if (b.vault && x > b.vault.x0 && x < b.vault.x1 && z > b.vault.z0 && z < b.vault.z1) return; if (b.shaft && x > b.shaft.x0 - 1 && x < b.shaft.x1 + 1 && z > b.shaft.z0 - 1 && z < b.shaft.z1 + 1) return; const g = new THREE.Group(); mkFurn(type, g); g.position.set(x, 0, z); g.rotation.y = rot; scene.add(g); groups.push(g); if (USEF.has(type)) regUse(g, type, b); };
   const slots = [];
   for (const sr of [0, PI / 2, PI, -PI / 2]) {
     const sx = Math.round(Math.sin(sr)), sz = Math.round(Math.cos(sr)), tx = Math.round(Math.cos(sr)), tz = -Math.round(Math.sin(sr));
@@ -3113,9 +3113,9 @@ function spawnInterior(b) {
   if (kind === 'school') {} else if (Math.min(b.w, b.d) >= 9) {
     if (kind === 'home' || kind === 'myhome') { put('rug', b.x, b.z, 0); set(b.x, b.z); } else if (kind === 'office') { set(b.x - 2.5, b.z); set(b.x + 2.5, b.z + 1.5); } else if (kind === 'cafe') { set(b.x - 2.2, b.z); set(b.x + 2.2, b.z); } else if (kind !== 'prison') put('table', b.x, b.z, 0);
   }
-  if (b.purpose === 'myhome') { const sl = slots[WALL.length] || slots[slots.length - 1]; if (sl) { const sr = sl.rot - PI, sx = Math.sin(sr), sz = Math.cos(sr); put('tv', sl.x, sl.z, sl.rot); put('sofa', b.x + sx * 2.5, b.z + sz * 2.5, sr); put('ctable', b.x + sx * 3.5, b.z + sz * 3.5, sr); } }
+  if (b.purpose === 'myhome' || kind === 'home') { const sl = slots[WALL.length] || slots[slots.length - 1]; if (sl) { const sr = sl.rot - PI, sx = Math.sin(sr), sz = Math.cos(sr); put('tv', sl.x, sl.z, sl.rot); put('sofa', b.x + sx * 2.5, b.z + sz * 2.5, sr); put('ctable', b.x + sx * 3.5, b.z + sz * 3.5, sr); } }
   if (b.purpose === 'market' || b.purpose === 'diner') { const fg = new THREE.Group(); fg.position.set(b.x, 0, b.z); scene.add(fg); groups.push(fg); const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.45), new THREE.MeshBasicMaterial({ map: signTex(b.purpose === 'market' ? 'BUY FOOD' : 'ORDER FOOD', 'press E', b.purpose === 'market' ? '#c0392b' : '#e67e22', '#ffffff') })); sg.position.y = 1.9; sg.rotation.y = b.ry; fg.add(sg); regUse(fg, 'foodbuy', b); }
-  b.int = { groups, crowd, door: mkCityDoor(b), slots: slots.slice() };
+  b.int = { furn: furnBoxes, groups, crowd, door: mkCityDoor(b), slots: slots.slice() };
   if (b.purpose === 'myhome') { const tg = new THREE.Group(); tg.position.set(b.x, 0, b.z); scene.add(tg); groups.push(tg); regUse(tg, 'homemeal', b); const pl = new THREE.Group(); pl.add(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.03, 12), new THREE.MeshLambertMaterial({ color: 0xffffff }))); const fd = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), new THREE.MeshLambertMaterial({ color: 0xc8742a })); fd.position.y = 0.1; fd.scale.y = 0.6; pl.add(fd); pl.position.set(0.6, 0.78, -0.2); pl.visible = !!FAM.plate; tg.add(pl); b.int.plateM = pl; homeDecor(b); }
   if (kind === 'prison') { if (b.purpose === 'mall') b.int.pkeys = buildMallInterior(b, groups); else if (b.purpose === 'university') b.int.pkeys = buildUniInterior(b, groups); else if (b.purpose === 'nasa') { const r = buildNasaInterior(b, groups); b.int.pkeys = r.keys; b.int.ndoors = r.doors; } else b.int.pkeys = buildPrisonInterior(b, groups); }
   if (b.floors >= 2 && b.shaft) b.int.elev = mkElevator(b, groups);
@@ -3680,6 +3680,7 @@ function citizenStep(c, dt) {
   c.t += dt; const dp = dist2(c.pos, P.pos); c.speakT -= dt;
   if (c.downT > 0) { c.downT -= dt; if (c.kv) { c.pos.x += c.kv.x * dt; c.pos.z += c.kv.z * dt; c.kv.multiplyScalar(Math.max(0, 1 - dt * 4)); } if (c.downT <= 0) scareOne(c, P.pos, 6); return; }
   if (c.fight) { fightStep(c, dt); return; }
+  if (c.indoor && c.fleeT <= 0) { if (c.faceT > 0 && !c.lying) { c.faceT -= dt; c.yaw = Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z); animStand(c); return; } indoorStep(c, dt); return; }
   if (c.state === 'inside') { c.t2 -= dt; if (c.t2 <= 0) { c.hidden = false; c.g.visible = true; c.pos.copy(c.tgt); c.state = 'walk'; c.resnap = true; } return; }
   if (c.fleeT <= 0 && clock - c.chk > 0.5) { c.chk = clock; const e = nearestEnemy(c.pos, 9); if (e) scareOne(c, e.pos, 5); else if (inCar && Math.abs(inCar.speed) > 8 && dist2(inCar.pos, c.pos) < 11) scareOne(c, inCar.pos, 3); }
   if (c.fleeT > 0) { c.fleeT -= dt; const dx = c.pos.x - c.from.x, dz = c.pos.z - c.from.z, d = Math.hypot(dx, dz) || 1; c.pos.x += dx / d * 6.5 * dt; c.pos.z += dz / d * 6.5 * dt; c.yaw = Math.atan2(dx, dz); animWalk(c, 6.5, dt, 1.1); if (c.fleeT <= 0) c.resnap = true; return; }
@@ -3692,7 +3693,7 @@ function citizenStep(c, dt) {
       const jog = c.job === 'jogger', sp = jog ? 6.2 : c.job === 'cyclist' ? 5.6 : c.job === 'sweeper' ? 1.4 : 2.6 + (c.id % 5) * 0.2;
       if (c.state === 'toDoor') { if (moveToward(c, c.tgt, 3.2, dt)) { c.state = 'inside'; c.hidden = true; c.g.visible = false; c.t2 = 15 + Math.random() * 25; if (c.dog) c.dog.visible = false; } animWalk(c, 3.2, dt); break; }
       roadStep(c, dt, sp); animWalk(c, sp, dt, jog ? 1.2 : 0.8); if (c.job === 'cyclist') { c.aL.rotation.x = c.aR.rotation.x = -1.0; } if (c.job === 'sweeper') c.aR.rotation.x = -0.9 + Math.sin(c.t * 4) * 0.35;
-      if (!jog && c.job !== 'cyclist' && (c.doorT -= dt) <= 0) { c.doorT = 8 + Math.random() * 12; if (Math.random() < (c.job === 'shopper' ? 0.9 : 0.2)) { const b = nearestDoor(c.pos, 22); if (b) { c.state = 'toDoor'; c.tgt = doorPt(b); } } }
+      if (!jog && c.job !== 'cyclist' && (c.doorT -= dt) <= 0) { c.doorT = 8 + Math.random() * 12; if (false) { const b = nearestDoor(c.pos, 22); if (b) { c.state = 'toDoor'; c.tgt = doorPt(b); } } }
       break;
     }
     case 'watcher': if (c.site.status === 'complete') { c.cheer = (c.cheer || 0) + dt; animStand(c); c.aL.rotation.x = c.aR.rotation.x = -2.6 + Math.sin(c.t * 14) * 0.5; if (!c.clapped) { c.clapped = true; citizenSay(c, pick(['Bravo!', 'Beautiful!', 'What a building!'])); } if (c.cheer > 6) { c.job = 'walker'; c.isStatic = false; c.resnap = true; c.doorT = 5; } } else { animStand(c); c.yaw = Math.atan2(c.site.x - c.pos.x, c.site.z - c.pos.z); } break;
@@ -3728,9 +3729,12 @@ function updateCitizens(dt) {
   citT -= dt; if (citT <= 0) { citT = 0.15; manageCitizens(); }
   for (let i = citizens.length - 1; i >= 0; i--) {
     const c = citizens[i]; if (!c || c.dead) continue;
-    citizenStep(c, dt);
+    const px = c.pos.x, pz = c.pos.z; citizenStep(c, dt);
+    if (c.fleeT > 0 || c.downT > 0) { c.lying = c.sit = false; c.yoff = c.indoor ? 0 : c.yoff; }
+    if ((!c.indoor || c.fleeT > 0) && (c.pos.x !== px || c.pos.z !== pz) && navHit(c.pos.x, c.pos.z, 0.25) && !navHit(px, pz, 0.25)) { // walls stop people: slide along them
+      if (!navHit(c.pos.x, pz, 0.25)) c.pos.z = pz; else if (!navHit(px, c.pos.z, 0.25)) c.pos.x = px; else { c.pos.x = px; c.pos.z = pz; } }
     let dr = c.yaw - c.vyaw; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); c.vyaw += dr * Math.min(1, dt * 8);
-    c.lieA = (c.lieA || 0) + (((c.downT || 0) > 0 ? 1 : 0) - (c.lieA || 0)) * Math.min(1, dt * 10); c.g.rotation.order = 'YXZ';
+    c.lieA = (c.lieA || 0) + (((c.downT || 0) > 0 || c.lying ? 1 : 0) - (c.lieA || 0)) * Math.min(1, dt * 10); c.g.rotation.order = 'YXZ';
     c.g.position.set(c.pos.x, (c.sit ? -0.3 : 0) + (c.yoff || 0) + (c.bounce || 0) + c.lieA * 0.25, c.pos.z); c.g.rotation.y = c.vyaw; c.g.rotation.x = -c.lieA * 1.5;
     if (c.bike) { c.bike.position.set(c.pos.x, 0, c.pos.z); c.bike.rotation.y = c.vyaw; c.bike.visible = !c.hidden; }
     if (c.dog && !c.hidden) { const fx = Math.sin(c.vyaw), fz = Math.cos(c.vyaw); c.dog.position.x += (c.pos.x - fx * 1.4 + fz * 0.6 - c.dog.position.x) * Math.min(1, dt * 4); c.dog.position.z += (c.pos.z - fz * 1.4 - fx * 0.6 - c.dog.position.z) * Math.min(1, dt * 4); c.dog.rotation.y = c.vyaw; }
@@ -3909,10 +3913,11 @@ function updateResidents(dt) {
     if (r.vis) { updateVisit(r, dt); continue; }
     if (r.out > 0) { r.out -= dt; continue; } if (r.cool > 0) r.cool -= dt;
     if (r.c && r.c.dead) { r.c = null; r.cool = 6; }
-    if (r.c && (r.c.fleeT > 0 || r.c.downT > 0)) { r.c.res = null; r.c.job = 'walker'; r.c.axis = 'x'; r.c.line = roadLn(r.c.pos.z); r.c.lane = 3; r.c.dir = 1; r.c.nextI = nextI(r.c.pos.x, 1); r.c.doorT = 99; r.c = null; r.out = 30; continue; }
+    if (r.c && !r.c.indoor && (r.c.fleeT > 0 || r.c.downT > 0)) { r.c.res = null; r.c.job = 'walker'; r.c.axis = 'x'; r.c.line = roadLn(r.c.pos.z); r.c.lane = 3; r.c.dir = 1; r.c.nextI = nextI(r.c.pos.x, 1); r.c.doorT = 99; r.c = null; r.out = 30; continue; }
     if (r.car && (r.car === inCar || r.car.dead || r.car.stolen)) { r.car = null; r.out = 40; continue; }
-    const [st, el] = resPhase(r); r.st = st;
-    if (st !== 'toWork' && st !== 'toHome') { if (r.c || r.car) unmatRes(r); continue; }
+    const [st, el] = resPhase(r), was = r.st; r.st = st;
+    if (st !== 'toWork' && st !== 'toHome') { residentIndoors(r, was === 'toHome' || was === 'toWork'); continue; }
+    if (residentLeaving(r)) continue;
     const w = routeAt(r.route, Math.max(0, Math.min(r.T, st === 'toWork' ? el : r.T - el)), st === 'toHome'), dd = Math.hypot(w.x - P.pos.x, w.z - P.pos.z);
     if (dd > 130 || (dd > 100 && !r.c && !r.car)) { if (r.c || r.car) unmatRes(r); continue; }
     if (w.m === 'car') {
@@ -4016,6 +4021,7 @@ function visPlace(r, w, dt, stand) {
 }
 function updateVisit(r, dt) {
   const v = r.vis;
+  if (r.c && r.c.indoor) unmatRes(r); // they get up and leave the house
   if (r.c && (r.c.dead || r.c.fleeT > 0 || r.c.downT > 0) && v.st === 'cmd') { r.vis = null; return; }
   if (v.st === 'cmd') return brainMove(r, dt);
   if (v.st === 'pickup' || v.st === 'riding') return brPickup(r, dt);
@@ -4031,12 +4037,12 @@ function updateVisit(r, dt) {
     v.st = 'wait'; v.wait = 100; v.pos = new V3(last.x, 0, last.z); v.h = w.h; phoneNotify(r, 'I\'m here! Outside your place.');
   } else if (v.st === 'wait') {
     const d = Math.hypot(P.pos.x - v.pos.x, P.pos.z - v.pos.z); v.wait -= dt * (d > 150 ? 3 : 1); let moving = false;
-    if (d < 45 && d > 2.5) { v.h = Math.atan2(P.pos.x - v.pos.x, P.pos.z - v.pos.z); v.pos.x += Math.sin(v.h) * 2.2 * dt; v.pos.z += Math.cos(v.h) * 2.2 * dt; moving = true; }
+    if (d < 45 && d > 2.5) { moving = !navStep(v.nav || (v.nav = {}), v.pos, P.pos, 2.2, dt, 2.5); if (v.nav.h !== undefined) v.h = v.nav.h; }
     visPlace(r, { x: v.pos.x, z: v.pos.z, h: v.h, m: 'walk' }, dt, !moving);
     if (v.wait <= 0) { v.st = 'toDoor'; phoneNotify(r, 'I have to go now. See you!'); }
   } else {
     const dx = last.x - v.pos.x, dz = last.z - v.pos.z, d = Math.hypot(dx, dz);
-    if (d > 1) { v.h = Math.atan2(dx, dz); v.pos.x += dx / d * 2.4 * dt; v.pos.z += dz / d * 2.4 * dt; visPlace(r, { x: v.pos.x, z: v.pos.z, h: v.h, m: 'walk' }, dt, false); }
+    if (d > 1) { navStep(v.nav || (v.nav = {}), v.pos, last, 2.4, dt, 0.9); if (v.nav.h !== undefined) v.h = v.nav.h; visPlace(r, { x: v.pos.x, z: v.pos.z, h: v.h, m: 'walk' }, dt, false); }
     else { v.st = 'back'; v.el = 0; v.rt = buildRoute(v.dst, r.hb); }
   }
 }
@@ -4213,8 +4219,7 @@ function brainTry(r, text, face) {
 function brainMove(r, dt) {
   const v = r.vis, k = v.task; let x = k.x, z = k.z, near = 1.2, sp = 2.6;
   if (k.kind === 'follow') { x = P.pos.x; z = P.pos.z; near = 2.5; sp = 5; }
-  const dx = x - v.pos.x, dz = z - v.pos.z, d = Math.hypot(dx, dz), moving = d > near;
-  if (moving) { v.h = Math.atan2(dx, dz); const s = Math.min(d, sp * dt); v.pos.x += dx / d * s; v.pos.z += dz / d * s; }
+  const moving = !navStep(v.nav || (v.nav = {}), v.pos, { x, z }, sp, dt, near); if (moving && v.nav.h !== undefined) v.h = v.nav.h;
   visPlace(r, { x: v.pos.x, z: v.pos.z, h: v.h, m: 'walk' }, dt, !moving);
   if (moving) return;
   if (k.kind === 'buy' && !k.got) {
@@ -4336,6 +4341,91 @@ function ridersTick() {
   if (++RIDERS.t % 4) return;
   const from = carLocal(c, 0, 1.6, d.seatZ - 1.7); mirrorCam.position.copy(from); mirrorCam.lookAt(from.x - Math.sin(c.h) * 8, 1.2, from.z - Math.cos(c.h) * 8);
   const old = ren.getRenderTarget(); ren.setRenderTarget(mirrorRT); ren.render(scene, mirrorCam); ren.setRenderTarget(old);
+}
+
+// ---------- walls are solid for people, they path through doorways, and they really live at home ----------
+let navList = [], navAt = -1;
+function navBoxes() { // walls, closed-off pieces and furniture near the player (doors are left open: people open them)
+  const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()); if (now - navAt < 500 && navAt >= 0) return navList; navAt = now; navList = [];
+  for (const b of buildings) { if (Math.abs(b.x - P.pos.x) > 170 || Math.abs(b.z - P.pos.z) > 170) continue;
+    const L = []; for (const x of b.boxes) if (x.min.y < 1.6 && x.max.y > 0.3) L.push(x);
+    if (b.int && b.int.furn) L.push(...b.int.furn);
+    navList.push({ x0: b.x - b.w / 2 - 1, x1: b.x + b.w / 2 + 1, z0: b.z - b.d / 2 - 1, z1: b.z + b.d / 2 + 1, L });
+  }
+  return navList;
+}
+function navHit(x, z, R = 0.3) {
+  for (const g of navBoxes()) { if (x < g.x0 || x > g.x1 || z < g.z0 || z > g.z1) continue; for (const b of g.L) if (x + R > b.min.x && x - R < b.max.x && z + R > b.min.z && z - R < b.max.z) return true; }
+  return false;
+}
+function navPath(a, goal) { // A* on a small grid; far goals are walked in stages
+  const S = 0.6; let gx = goal.x, gz = goal.z; const far = Math.hypot(gx - a.x, gz - a.z);
+  if (far > 30) { gx = a.x + (gx - a.x) / far * 30; gz = a.z + (gz - a.z) / far * 30; }
+  const x0 = Math.min(a.x, gx) - 14, z0 = Math.min(a.z, gz) - 14, W = Math.ceil((Math.max(a.x, gx) + 14 - x0) / S), H = Math.ceil((Math.max(a.z, gz) + 14 - z0) / S);
+  const id = (i, j) => j * W + i, si = Math.round((a.x - x0) / S), sj = Math.round((a.z - z0) / S), ti = Math.round((gx - x0) / S), tj = Math.round((gz - z0) / S);
+  const cost = new Float32Array(W * H).fill(1e9), from = new Int32Array(W * H).fill(-1), heap = [[0, si, sj]]; cost[id(si, sj)] = 0;
+  const push = e => { heap.push(e); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= e[0]) break; heap[i] = heap[p]; i = p; } heap[i] = e; };
+  const pop = () => { const top = heap[0], e = heap.pop(); if (heap.length) { let i = 0; for (;;) { let k = 2 * i + 1; if (k >= heap.length) break; if (k + 1 < heap.length && heap[k + 1][0] < heap[k][0]) k++; if (heap[k][0] >= e[0]) break; heap[i] = heap[k]; i = k; } heap[i] = e; } return top; };
+  let best = id(si, sj), bh = 1e9, n = 0;
+  while (heap.length && n++ < 9000) {
+    const [, i, j] = pop(), k = id(i, j), h = Math.hypot(i - ti, j - tj); if (h < bh) { bh = h; best = k; } if (h < 1) break;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const u = i + di, v = j + dj; if (u < 0 || v < 0 || u >= W || v >= H) continue; const q = id(u, v), c = cost[k] + (di && dj ? 1.41 : 1); if (c >= cost[q]) continue;
+      if (navHit(x0 + u * S, z0 + v * S) || (di && dj && (navHit(x0 + i * S, z0 + v * S) || navHit(x0 + u * S, z0 + j * S)))) continue;
+      cost[q] = c; from[q] = k; push([c + Math.hypot(u - ti, v - tj), u, v]);
+    }
+  }
+  const out = []; for (let k = best; k >= 0 && k !== id(si, sj); k = from[k]) out.unshift({ x: x0 + (k % W) * S, z: z0 + Math.floor(k / W) * S });
+  return out;
+}
+// move pos toward goal around walls; h keeps the path. Returns true on arrival.
+function navStep(h, pos, goal, sp, dt, near = 0.35) {
+  const d = Math.hypot(goal.x - pos.x, goal.z - pos.z); if (d <= near) { h.path = null; return true; }
+  h.pt = (h.pt || 0) - dt;
+  if (!h.path || !h.path.length || h.pt <= 0 && Math.hypot(h.gx - goal.x, h.gz - goal.z) > 1.5) { h.path = navPath(pos, goal); h.gx = goal.x; h.gz = goal.z; h.pt = 1; }
+  const p = h.path[0] || goal, dx = p.x - pos.x, dz = p.z - pos.z, l = Math.hypot(dx, dz), s = Math.min(l, sp * dt);
+  if (l > 0.001 && (h.path.length || !navHit(pos.x + dx / l * s, pos.z + dz / l * s))) { pos.x += dx / l * s; pos.z += dz / l * s; h.h = Math.atan2(dx, dz); }
+  if (l - s < 0.1) h.path.shift();
+  return false;
+}
+// ----- life indoors -----
+const isHomeB = b => residents.some(r => r.hb === b);
+function indoorPlan(c, b) {
+  const h = dayT * 24, sp = b.spots || {}, mid = { x: b.x, z: b.z + 1.5, rot: 0 };
+  const beside = (s, d) => s ? { x: s.x + Math.sin(s.rot) * d, z: s.z + Math.cos(s.rot) * d } : mid;
+  const act = c.res.st !== 'home' ? 'work' : h >= 22 || h < 6 ? 'sleep' : (h >= 6 && h < 7.5) || (h >= 17.5 && h < 19) ? 'cook' : 'tv';
+  const at = act === 'sleep' ? beside(sp.bed, 1.15) : act === 'cook' ? beside(sp.stove, 0.8) : act === 'tv' ? beside(sp.sofa, 0.8) : mid;
+  return { act, at, yaw: act === 'cook' && sp.stove ? sp.stove.rot + Math.PI : act === 'tv' && sp.sofa ? sp.sofa.rot : 0 };
+}
+function indoorStep(c, dt) {
+  if (!c.res) { c.indoor = null; c.lying = c.sit = false; c.yoff = 0; return; }
+  const b = c.indoor, sp = b.spots || {};
+  if (c.leaving) { const d = doorPt(b); c.lying = c.sit = false; c.yoff = 0; if (navStep(c.nav, c.pos, d, 2.4, dt)) { c.indoor = null; c.leaving = false; } else { c.yaw = c.nav.h || c.yaw; animWalk(c, 2.4, dt); } return; }
+  const plan = indoorPlan(c, b); if (plan.act !== c.act) { c.act = plan.act; c.there = false; c.lying = c.sit = false; c.yoff = 0; }
+  if (!c.there) { if (!navStep(c.nav, c.pos, plan.at, 1.8, dt)) { c.yaw = c.nav.h || c.yaw; animWalk(c, 2, dt); return; } c.there = true; }
+  animStand(c);
+  if (c.act === 'sleep' && sp.bed) { c.lying = true; c.yoff = 0.45; c.yaw = sp.bed.rot; c.pos.x = sp.bed.x; c.pos.z = sp.bed.z; }
+  else if (c.act === 'tv' && sp.sofa) { c.sit = true; c.pos.x = sp.sofa.x; c.pos.z = sp.sofa.z; c.yaw = plan.yaw; c.lL.rotation.x = c.lR.rotation.x = -1.5; c.aL.rotation.x = c.aR.rotation.x = -0.4; }
+  else { c.yaw = plan.yaw; if (c.act === 'cook') { c.aR.rotation.x = -1.1 + Math.sin(c.t * 9) * 0.35; c.aL.rotation.x = -0.9; } }
+}
+// called for a resident who is at home or at work: put them inside the building while its inside is loaded
+function residentIndoors(r, arrived) {
+  const b = r.st === 'work' ? r.wb : r.hb;
+  if (r.c && r.c.indoor && (!citizens.includes(r.c) || r.c.indoor.int !== r.c.intRef)) r.c = null; // building unloaded
+  if (r.c && r.c.indoor === b) return;
+  if (r.car) { if (r.car !== inCar) removeCar(r.car); r.car = null; }
+  if (!b.int || b.purpose === 'prison' || b.purpose === 'myhome') { if (r.c) { removeCitizen(r.c); r.c = null; } return; }
+  if (!r.c) {
+    if (citizens.length > (isTouch ? 44 : 100)) return;
+    const p = arrived ? doorPt(b) : indoorPlan({ res: r }, b).at;
+    r.c = mkCitizen('commuter', p.x, p.z, 0, { role: r.role, name: r.name, label: r.label, res: r });
+  }
+  const c = r.c; c.indoor = b; c.intRef = b.int; c.leaving = false; c.nav = {}; c.act = null; b.int.crowd.push(c);
+}
+function residentLeaving(r) { // walk out through the door before the trip starts
+  const c = r.c; if (!c || !c.indoor) return false;
+  if (!citizens.includes(c) || !c.indoor.int) { r.c = null; return false; }
+  c.leaving = true; return true;
 }
 
 // ---- police stations: patrol cars roll out, officers arrest thugs and take them to the station ----

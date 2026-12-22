@@ -57,8 +57,7 @@ function brainTry(r, text, face) {
 function brainMove(r, dt) {
   const v = r.vis, k = v.task; let x = k.x, z = k.z, near = 1.2, sp = 2.6;
   if (k.kind === 'follow') { x = P.pos.x; z = P.pos.z; near = 2.5; sp = 5; }
-  const dx = x - v.pos.x, dz = z - v.pos.z, d = Math.hypot(dx, dz), moving = d > near;
-  if (moving) { v.h = Math.atan2(dx, dz); const s = Math.min(d, sp * dt); v.pos.x += dx / d * s; v.pos.z += dz / d * s; }
+  const moving = !navStep(v.nav || (v.nav = {}), v.pos, { x, z }, sp, dt, near); if (moving && v.nav.h !== undefined) v.h = v.nav.h;
   visPlace(r, { x: v.pos.x, z: v.pos.z, h: v.h, m: 'walk' }, dt, !moving);
   if (moving) return;
   if (k.kind === 'buy' && !k.got) {

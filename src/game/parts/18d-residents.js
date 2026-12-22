@@ -55,10 +55,11 @@ function updateResidents(dt) {
     if (r.vis) { updateVisit(r, dt); continue; }
     if (r.out > 0) { r.out -= dt; continue; } if (r.cool > 0) r.cool -= dt;
     if (r.c && r.c.dead) { r.c = null; r.cool = 6; }
-    if (r.c && (r.c.fleeT > 0 || r.c.downT > 0)) { r.c.res = null; r.c.job = 'walker'; r.c.axis = 'x'; r.c.line = roadLn(r.c.pos.z); r.c.lane = 3; r.c.dir = 1; r.c.nextI = nextI(r.c.pos.x, 1); r.c.doorT = 99; r.c = null; r.out = 30; continue; }
+    if (r.c && !r.c.indoor && (r.c.fleeT > 0 || r.c.downT > 0)) { r.c.res = null; r.c.job = 'walker'; r.c.axis = 'x'; r.c.line = roadLn(r.c.pos.z); r.c.lane = 3; r.c.dir = 1; r.c.nextI = nextI(r.c.pos.x, 1); r.c.doorT = 99; r.c = null; r.out = 30; continue; }
     if (r.car && (r.car === inCar || r.car.dead || r.car.stolen)) { r.car = null; r.out = 40; continue; }
-    const [st, el] = resPhase(r); r.st = st;
-    if (st !== 'toWork' && st !== 'toHome') { if (r.c || r.car) unmatRes(r); continue; }
+    const [st, el] = resPhase(r), was = r.st; r.st = st;
+    if (st !== 'toWork' && st !== 'toHome') { residentIndoors(r, was === 'toHome' || was === 'toWork'); continue; }
+    if (residentLeaving(r)) continue;
     const w = routeAt(r.route, Math.max(0, Math.min(r.T, st === 'toWork' ? el : r.T - el)), st === 'toHome'), dd = Math.hypot(w.x - P.pos.x, w.z - P.pos.z);
     if (dd > 130 || (dd > 100 && !r.c && !r.car)) { if (r.c || r.car) unmatRes(r); continue; }
     if (w.m === 'car') {

@@ -87,6 +87,7 @@ function visPlace(r, w, dt, stand) {
 }
 function updateVisit(r, dt) {
   const v = r.vis;
+  if (r.c && r.c.indoor) unmatRes(r); // they get up and leave the house
   if (r.c && (r.c.dead || r.c.fleeT > 0 || r.c.downT > 0) && v.st === 'cmd') { r.vis = null; return; }
   if (v.st === 'cmd') return brainMove(r, dt);
   if (v.st === 'pickup' || v.st === 'riding') return brPickup(r, dt);
@@ -102,12 +103,12 @@ function updateVisit(r, dt) {
     v.st = 'wait'; v.wait = 100; v.pos = new V3(last.x, 0, last.z); v.h = w.h; phoneNotify(r, 'I\'m here! Outside your place.');
   } else if (v.st === 'wait') {
     const d = Math.hypot(P.pos.x - v.pos.x, P.pos.z - v.pos.z); v.wait -= dt * (d > 150 ? 3 : 1); let moving = false;
-    if (d < 45 && d > 2.5) { v.h = Math.atan2(P.pos.x - v.pos.x, P.pos.z - v.pos.z); v.pos.x += Math.sin(v.h) * 2.2 * dt; v.pos.z += Math.cos(v.h) * 2.2 * dt; moving = true; }
+    if (d < 45 && d > 2.5) { moving = !navStep(v.nav || (v.nav = {}), v.pos, P.pos, 2.2, dt, 2.5); if (v.nav.h !== undefined) v.h = v.nav.h; }
     visPlace(r, { x: v.pos.x, z: v.pos.z, h: v.h, m: 'walk' }, dt, !moving);
     if (v.wait <= 0) { v.st = 'toDoor'; phoneNotify(r, 'I have to go now. See you!'); }
   } else {
     const dx = last.x - v.pos.x, dz = last.z - v.pos.z, d = Math.hypot(dx, dz);
-    if (d > 1) { v.h = Math.atan2(dx, dz); v.pos.x += dx / d * 2.4 * dt; v.pos.z += dz / d * 2.4 * dt; visPlace(r, { x: v.pos.x, z: v.pos.z, h: v.h, m: 'walk' }, dt, false); }
+    if (d > 1) { navStep(v.nav || (v.nav = {}), v.pos, last, 2.4, dt, 0.9); if (v.nav.h !== undefined) v.h = v.nav.h; visPlace(r, { x: v.pos.x, z: v.pos.z, h: v.h, m: 'walk' }, dt, false); }
     else { v.st = 'back'; v.el = 0; v.rt = buildRoute(v.dst, r.hb); }
   }
 }
