@@ -39,6 +39,7 @@ step('npc brain: follow, wait at tree, go to my place, buy and remember', () => 
   if (!api.brainTry(r, 'did you buy it?')) throw new Error('no memory answer');
   const last = () => { r.mem.topic = 0; };
   for (const [q, want] of [['what food do you like', 'food'], ['did you sleep well at your house', 'house'], ['do you like walking', 'unknown']]) { api.brainTry(r, q); if (r.mem.topic !== want) throw new Error('off topic: ' + q + ' -> ' + r.mem.topic); }
+  for (const [q, want] of [['its fine where are you going now?', 'where'], ['what did i ask?', 'task']]) { api.brainTry(r, q); if (r.mem.topic !== want) throw new Error('missed: ' + q); }
   if (!api.brainTry(r, 'go home') || r.vis.st !== 'back') throw new Error('did not go home');
   r.vis = null;
 });

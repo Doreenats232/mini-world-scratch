@@ -52,7 +52,7 @@ function brainTry(r, text, face) {
   const like = FAM.aff[r.id] || 0; if (please) m.pleads++;
   const score = 0.6 + like / 200 + m.pleads * 0.25 - (r.st === 'work' ? 0.35 : 0) - (dayLight < 0.25 ? 0.35 : 0);
   if (score < 0.5) return reply(r.st === 'work' ? "I'm at work right now... I can't just leave." : "It's late. I'd rather not.");
-  m.pleads = 0; if (task.kind === 'buy') delete m.bought[task.item];
+  m.pleads = 0; m.asked = task.kind === 'buy' ? 'buy ' + task.item : task.kind === 'follow' ? 'come with you' : 'wait at ' + (task.place === 'here' ? 'that spot' : task.place); if (task.kind === 'buy') delete m.bought[task.item];
   brStart(r, task); return reply(yes);
 }
 function brainMove(r, dt) {
@@ -74,6 +74,11 @@ function brainTalk(r, t) {
   const food = of(['rice and beans', 'chapati', 'pizza', 'matooke', 'noodles', 'grilled chicken']), hobby = of(['football', 'music', 'drawing', 'dancing', 'reading', 'swimming']);
   const job = r.role === 'student' ? "I'm a student" : r.role === 'teacher' ? "I'm a teacher" : 'I work at ' + (r.workName || 'the office');
   const has = re => re.test(t), say = (topic, s) => { m.topic = topic; return s; };
+  if (has(/\b(what did i (ask|tell|say)|what i asked)\b/)) return say('task', m.asked ? 'You asked me to ' + m.asked + '.' : "You haven't asked me to do anything yet.");
+  if (has(/\bwhere (are|r) (you|u)\b|\bwhat (are|r) (you|u) doing\b|\bwyd\b|\bwya\b/)) {
+    const k = r.vis && r.vis.st === 'cmd' && r.vis.task;
+    return say('where', k ? (k.kind === 'follow' ? "I'm following you." : k.kind === 'buy' ? "I'm going to buy " + k.item + '.' : (k.there ? "I'm at " : "I'm going to ") + k.place + '.') : "I'm " + resStatus(r) + '.');
+  }
   if (has(/\b(your name|who are you|who r u)\b/)) return say('name', "I'm " + r.name + '.');
   const nm = t.match(/\b(?:my name is|call me|i am called) ([a-z]+)/); if (nm) { m.you = nm[1][0].toUpperCase() + nm[1].slice(1); return say('name', 'Nice to meet you, ' + m.you + '.'); }
   if (has(/\bmy name\b/)) return say('name', m.you ? "You're " + m.you + '.' : "You haven't told me your name.");
