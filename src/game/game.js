@@ -1202,8 +1202,7 @@ function cgeo(g, x, y, z, col) {
 }
 function taper(w, h, d, tx, tz) { const g = new THREE.BoxGeometry(w, h, d), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { p.setX(i, p.getX(i) * tx); p.setZ(i, p.getZ(i) * tz); } g.computeVertexNormals(); return g; }
 function mkCarModel(typeName, col, driver) {
-  if (typeName === 'sport' && FERRARI) return mkFerrariModel(col);
-  if (typeof mkGlbCarModel === 'function') { const gm = mkGlbCarModel(typeName, col, driver); if (gm) return gm; }
+  return mkStructCar(typeName, col);
   const T = CAR_TYPES[typeName] || CAR_TYPES.sedan, L = T.L, W = T.W, wr = T.wr, y0 = wr * 0.85, bh = T.bodyH;
   const body = [], glass = [], head = [], tail = [], g = new THREE.Group(), bodyG = new THREE.Group(), B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
   body.push(cgeo(B(W, bh, L), 0, y0 + bh / 2, 0, col));
@@ -1363,6 +1362,66 @@ function mkGlbCarModel(typeName) {
   beam.userData.noShadow = true; shad.userData.noShadow = true;
   g.add(beam, shad);
   return { g, body, wheels, wr: d.wr, _glb: key, _glbH: d.size.y };
+}
+
+// ---------- structured cars: hollow body with seats, sofa, dashboard, mirrors, engine bay and boot, sized for people ----------
+const CARSEE = new THREE.MeshStandardMaterial({ color: 0x9fc4dd, roughness: 0.05, metalness: 0.5, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
+const CARSPEC = { sedan: [4.6, 2.1, 1.85, 0.8], hatch: [4.1, 2.05, 1.88, 0.3], suv: [4.8, 2.2, 2.05, 0.35], sport: [4.5, 2.1, 1.72, 0.8] }; // length, width, roof height, boot
+const BIGCAR = ['ambulance', 'firetruck', 'delivery', 'delivery_flat', 'van', 'truck', 'truck_flat', 'garbage'];
+function mkStructCar(typeName, col) {
+  const big = BIGCAR.includes(typeName), k = typeName === 'sport' || typeName === 'race' ? 'sport' : CARSPEC[typeName] ? typeName : big || /suv|tractor/.test(typeName) ? 'suv' : 'sedan';
+  let [L, W, top] = CARSPEC[k]; if (big) { L = 5.6; top = 2.15; }
+  const wr = k === 'suv' ? 0.46 : 0.39, fl = 0.4, belt = 1.08, sz = -(L / 2 - 0.85) * 0.08, ws = sz + 0.9, back = big ? sz - 0.75 : Math.max(-L / 2 + CARSPEC[k][3], sz - 1.55);
+  const g = new THREE.Group(), bodyG = new THREE.Group(), body = [], glass = [], head = [], tail = [];
+  const b = (w, h, d, x, y, z, c, list = body) => list.push(cbox(w, h, d, x, y, z, c));
+  const hx = W / 2 - 0.05, cl = 0x2b2d31, seat = 0x6b4a36, mid = (ws + back) / 2, len = ws - back;
+  b(W, 0.1, L, 0, fl - 0.05, 0, 0x1c1d20);                                                    // floor
+  for (const s of [-1, 1]) {
+    b(0.1, belt - fl, L / 2 - ws, s * hx, (belt + fl) / 2, (L / 2 + ws) / 2, col);           // front wing
+    b(0.1, belt - fl, sz - 0.5 - (-L / 2), s * hx, (belt + fl) / 2, (sz - 0.5 - L / 2) / 2, col); // rear quarter
+    b(0.1, 0.12, len, s * hx, fl + 0.06, mid, col);                                           // sill
+    for (const [z, rot] of [[ws, -0.5], [sz - 0.45, 0], [back, 0.25]]) { const p = cbox(0.08, top - belt, 0.09, 0, 0, 0, col); p.rotateX(rot); p.translate(s * (hx - 0.05), (top + belt) / 2, z - (rot < 0 ? 0.2 : rot > 0 ? -0.08 : 0)); body.push(p); }
+    b(0.02, top - belt - 0.1, len - 0.5, s * (hx - 0.03), (top + belt) / 2, mid - 0.15, 0x9fc4dd, glass);
+    b(0.2, 0.14, 0.1, s * (W / 2 + 0.1), belt + 0.08, ws - 0.15, col); b(0.16, 0.1, 0.02, s * (W / 2 + 0.1), belt + 0.08, ws - 0.21, 0xd8e8f2); // side mirrors
+    b(0.44, 0.16, 0.06, s * (W / 2 - 0.32), 0.82, L / 2 + 0.01, 0xfff4c2, head); b(0.44, 0.15, 0.06, s * (W / 2 - 0.32), 0.82, -L / 2 - 0.01, 0xaa2222, tail);
+    // front seats: cushion, back, headrest
+    const x = s * W * 0.24; b(0.56, 0.14, 0.55, x, 0.56, sz, seat); b(0.56, 0.72, 0.13, x, 0.96, sz - 0.33, seat); b(0.3, 0.2, 0.11, x, 1.43, sz - 0.35, seat);
+    b(0.1, 0.14, len - 0.6, s * (hx - 0.1), 0.82, mid - 0.1, 0x3b3d42);                       // armrest
+  }
+  if (!big) { b(W - 0.25, 0.18, 0.55, 0, 0.56, sz - 0.95, seat); b(W - 0.25, 0.7, 0.16, 0, 0.98, sz - 1.27, seat); for (const x of [-0.5, 0.5]) b(0.3, 0.18, 0.12, x, 1.41, sz - 1.28, seat); } // rear sofa
+  b(W - 0.1, 0.09, len - 0.45, 0, top, mid - 0.12, col);                                      // roof
+  b(W - 0.2, top - belt, 0.02, 0, (top + belt) / 2, ws - 0.2, 0x9fc4dd, glass);               // windscreen
+  b(W - 0.2, top - belt - 0.15, 0.02, 0, (top + belt) / 2, back + 0.05, 0x9fc4dd, glass);
+  b(W - 0.15, 0.24, 0.3, 0, belt - 0.14, ws - 0.14, cl); b(0.5, 0.14, 0.02, W * 0.24, belt - 0.1, ws - 0.3, 0x0d2b3a); // dashboard and screen
+  b(0.34, 0.14, 0.22, 0, belt - 0.12, ws - 0.33, cl); b(0.22, 0.2, 0.8, 0, 0.5, sz + 0.1, cl); b(0.05, 0.16, 0.05, 0, 0.68, sz + 0.3, 0x999999); // radio, console, gear stick
+  for (const x of [0.3, 0.62]) b(0.1, 0.16, 0.04, x, fl + 0.14, ws - 0.2, 0x777777);          // pedals
+  // nose and engine bay (under the hinged bonnet)
+  b(W, 0.62, 0.1, 0, 0.72, L / 2 - 0.03, col); b(W - 0.2, 0.62, 0.08, 0, 0.72, ws + 0.02, 0x222326);
+  const ez = (ws + L / 2) / 2; b(0.75, 0.38, 0.6, 0, 0.66, ez, 0x70757c); for (let i = -1; i <= 1; i++) b(0.55, 0.07, 0.12, 0, 0.89, ez + i * 0.18, 0x35383d);
+  b(W - 0.5, 0.45, 0.07, 0, 0.7, L / 2 - 0.16, 0x1b1c1f); b(0.3, 0.26, 0.34, -W / 2 + 0.3, 0.72, ez, 0x14161a); b(0.07, 0.05, 0.07, -W / 2 + 0.24, 0.88, ez, 0xd62828);
+  b(0.18, 0.22, 0.18, W / 2 - 0.3, 0.76, ez - 0.2, 0xe8e8e0); b(0.1, 0.05, 0.1, W / 2 - 0.3, 0.9, ez - 0.2, 0x2a6fd6); b(0.09, 0.09, L / 2 - ez - 0.3, 0.22, 0.86, (ez + L / 2) / 2, 0x101010);
+  // tail and boot tub (spare tyre, tool box)
+  b(W, 0.62, 0.1, 0, 0.72, -L / 2 + 0.03, col);
+  if (big) b(W, top - fl, back + L / 2 - 0.1, 0, (top + fl) / 2, (back - L / 2) / 2, typeName === 'firetruck' ? 0xc0261c : typeName === 'garbage' ? 0x3a7d44 : 0xeeeeee);
+  else { const bl = back + L / 2; b(W - 0.3, 0.04, bl - 0.1, 0, 0.52, -L / 2 + bl / 2, 0x3a3c40); b(0.4, 0.1, Math.min(0.4, bl - 0.15), -0.4, 0.58, -L / 2 + bl / 2, 0x111111); b(0.3, 0.16, Math.min(0.25, bl - 0.2), 0.45, 0.62, -L / 2 + bl / 2, 0xc0392b); }
+  b(W + 0.05, 0.22, 0.16, 0, 0.52, L / 2, 0x222222); b(W + 0.05, 0.22, 0.16, 0, 0.52, -L / 2, 0x222222);
+  if (typeName === 'taxi') b(0.55, 0.16, 0.25, 0, top + 0.12, mid, 0xffe14d);
+  if (typeName === 'police' || typeName === 'ambulance') { b(0.4, 0.13, 0.22, -0.25, top + 0.1, mid, 0x2563eb); b(0.4, 0.13, 0.22, 0.25, top + 0.1, mid, 0xe11d1d); }
+  const mk = (list, mat) => bodyG.add(new THREE.Mesh(mergeGeometries(list, false), mat));
+  mk(body, CARBODY); mk(glass, CARSEE); mk(head, CARHEAD); mk(tail, CARTAIL); g.add(bodyG);
+  const mkP = (geo, px, py, pz) => { const p = new THREE.Group(); p.position.set(px, py, pz); p.add(new THREE.Mesh(geo, CARBODY)); bodyG.add(p); return p; };
+  const hl = L / 2 - ws, hood = mkP(cgeo(new THREE.BoxGeometry(W - 0.06, 0.09, hl), 0, 0, hl / 2, col), 0, belt, ws);
+  const tl = big ? 0.2 : back + L / 2, trunk = mkP(cgeo(new THREE.BoxGeometry(W - 0.06, 0.09, tl), 0, 0, -tl / 2, col), 0, belt, -L / 2 + tl);
+  const doors = [-1, 1].map(sx => ({ sx, pivot: mkP(cgeo(new THREE.BoxGeometry(0.09, belt - fl - 0.1, 1.15), 0, 0, -0.575, col), sx * (hx + 0.01), (belt + fl + 0.1) / 2, sz + 0.65) }));
+  const wheels = [];
+  for (const [sx, s2, front] of [[-1, 1, 1], [1, 1, 1], [-1, -1, 0], [1, -1, 0]]) {
+    const parts = [[wr, 0.3, 0x151515, 16], [wr * 0.6, 0.32, 0xb8bcc2, 10], [wr * 0.2, 0.34, 0x555a60, 6]].map(([r, t, c, n]) => cgeo(new THREE.CylinderGeometry(r, r, t, n).rotateZ(Math.PI / 2), 0, 0, 0, c));
+    const spin = new THREE.Group(), pivot = new THREE.Group(); spin.add(new THREE.Mesh(mergeGeometries(parts, false), CARBODY));
+    pivot.position.set(sx * (W / 2 - 0.06), wr, s2 * (L / 2 - 0.85)); pivot.add(spin); g.add(pivot); wheels.push({ pivot, spin, front });
+  }
+  g.add(new THREE.Mesh(new THREE.PlaneGeometry(2.6, 6).rotateX(-Math.PI / 2).translate(0, 0.05, L / 2 + 3.3), CARBEAM), new THREE.Mesh(new THREE.PlaneGeometry(W + 0.5, L + 0.5).rotateX(-Math.PI / 2).translate(0, 0.045, 0), CARSHADOW));
+  CAR_TYPES[typeName] = { ...(CAR_TYPES[typeName] || CAR_TYPES.sedan), L, W, hoodL: hl };
+  return { g, body: bodyG, wheels, wr, hood, trunk, doors };
 }
 
 // ---------- real animated human (Soldier, Mixamo free model via three.js examples); falls back to the blocky humans if it can't load ----------
@@ -1941,7 +2000,7 @@ function carSeatState() {
     return { c: e.c, k: e.k, attached: true, visible: true, lp: e.lp, ly: e.ly, sc: carSc(e.c) };
   }
   if (leaving) { const l = leaving; return { c: l.c, k: l.k, attached: l.ph < 2, visible: true, lp: l.lp, ly: l.ly, sc: carSc(l.c) }; }
-  if (inCar && !inCar.bike) return { c: inCar, k: { sit: 1, lean: 0, grip: 1, reach: null }, attached: true, visible: tpv && !shopOpen && !A51.fly && carDriverShown(inCar), lp: seatLocal(inCar), ly: 0, sc: carSc(inCar) };
+  if (inCar && !inCar.bike) return { c: inCar, k: { sit: 1, lean: 0, grip: 1, reach: null }, attached: true, visible: (tpv || RIDERS.inside) && !shopOpen && !A51.fly && carDriverShown(inCar), lp: seatLocal(inCar), ly: 0, sc: carSc(inCar) };
   return null;
 }
 function carAttachPmod(c) { if (pmod.root.parent !== c.body) c.body.add(pmod.root); }
@@ -3691,7 +3750,7 @@ function carSpot() {
 }
 function spawnTrafficCar() {
   const s = carSpot(); if (!s) return;
-  const c = mkCar(s.x, s.z, s.h, pick(TCOL), false, null, true); c.ai = { axis: s.axis, line: s.line, dir: s.dir, nextI: nextI(s.axis === 'x' ? s.x : s.z, s.dir) }; c.speed = 6;
+  const c = mkCar(s.x, s.z, s.h, pick(TCOL), false, null, true); c.ai = { axis: s.axis, line: s.line, dir: s.dir, nextI: nextI(s.axis === 'x' ? s.x : s.z, s.dir) }; c.speed = 6; setOccupants(c, [stranger(0), ...[1, 2, 3].filter(() => Math.random() < 0.3).map(stranger)]); c.keepOcc = false;
 }
 function removeCar(c) { scene.remove(c.mesh); c.mesh.traverse(m => { if (m.isMesh && m.geometry && !m.userData.sharedGeo) m.geometry.dispose(); }); const i = cars.indexOf(c); if (i >= 0) cars.splice(i, 1); }
 function manageTraffic() {
@@ -3834,7 +3893,7 @@ function updateResidents(dt) {
     if (dd > 130 || (dd > 100 && !r.c && !r.car)) { if (r.c || r.car) unmatRes(r); continue; }
     if (w.m === 'car') {
       if (r.c) { removeCitizen(r.c); r.c = null; }
-      if (!r.car) { if (r.cool > 0) continue; const c = mkCar(w.x, w.z, w.h, r.col, false, null, true); c.ai = null; c.cm = r; r.car = c; }
+      if (!r.car) { if (r.cool > 0) continue; const c = mkCar(w.x, w.z, w.h, r.col, false, null, true); c.ai = null; c.cm = r; r.car = c; setOccupants(c, [{ seat: 0, name: r.name, seed: r.id + r.name }]); }
       const c = r.car, dh = Math.atan2(Math.sin(w.h - c.h), Math.cos(w.h - c.h)); c.pos.set(w.x, 0, w.z); c.h += dh * Math.min(1, dt * 5); c.mesh.position.copy(c.pos); c.mesh.rotation.y = c.h; c.speed = CAR_SP; animCar(c, dt, dh * 1.5, 0);
     } else {
       if (r.car) { if (r.car !== inCar) removeCar(r.car); r.car = null; }
@@ -3923,7 +3982,7 @@ function visPlace(r, w, dt, stand) {
   if (dd > 130 || (dd > 100 && !r.c && !r.car)) { if (r.c || r.car) unmatRes(r); return; }
   if (w.m === 'car') {
     if (r.c) { removeCitizen(r.c); r.c = null; }
-    if (!r.car) { const c = mkCar(w.x, w.z, w.h, r.col, false, null, true); c.ai = null; c.cm = r; r.car = c; }
+    if (!r.car) { const c = mkCar(w.x, w.z, w.h, r.col, false, null, true); c.ai = null; c.cm = r; r.car = c; setOccupants(c, [{ seat: 0, name: r.name, seed: r.id + r.name }]); }
     const c = r.car, dh = Math.atan2(Math.sin(w.h - c.h), Math.cos(w.h - c.h)); c.pos.set(w.x, 0, w.z); c.h += dh * Math.min(1, dt * 5); c.mesh.position.copy(c.pos); c.mesh.rotation.y = c.h; c.speed = CAR_SP; animCar(c, dt, dh * 1.5, 0);
   } else {
     if (r.car) { if (r.car !== inCar) removeCar(r.car); r.car = null; }
@@ -4204,11 +4263,55 @@ function brPickup(r, dt, car = inCar) {
   const v = r.vis;
   if (v.st === 'pickup') {
     visPlace(r, { x: v.pos.x, z: v.pos.z, h: Math.atan2(P.pos.x - v.pos.x, P.pos.z - v.pos.z), m: 'walk' }, dt, true);
-    if (car && Math.hypot(car.pos.x - v.pos.x, car.pos.z - v.pos.z) < 14 && Math.abs(car.speed) < 2) { unmatRes(r); v.st = 'riding'; phoneNotify(r, "Thanks for coming! I'm in. Let's go to your place."); }
+    if (car && Math.hypot(car.pos.x - v.pos.x, car.pos.z - v.pos.z) < 14 && Math.abs(car.speed) < 2) { unmatRes(r); v.st = 'riding'; v.car = car; if (car.body) { car.keepOcc = true; setOccupants(car, [{ seat: 1, name: r.name, seed: r.id + r.name }]); } phoneNotify(r, "Thanks for coming! I'm in. Let's go to your place."); }
     return;
   }
   const b = brHome(); v.pos.set(P.pos.x, 0, P.pos.z);
-  if (b && Math.hypot(b.x - P.pos.x, b.z - P.pos.z) < 30 && (!car || Math.abs(car.speed) < 1)) { v.st = 'wait'; v.wait = 100; v.pos.x += 3; v.h = 0; phoneNotify(r, "We're home. Thanks for the ride!"); }
+  if (b && Math.hypot(b.x - P.pos.x, b.z - P.pos.z) < 30 && (!car || Math.abs(car.speed) < 1)) { if (v.car && v.car.body) setOccupants(v.car, []); v.st = 'wait'; v.wait = 100; v.pos.x += 3; v.h = 0; phoneNotify(r, "We're home. Thanks for the ride!"); }
+}
+
+// ---------- people inside cars, the driver's-eye camera and a working rear-view mirror ----------
+function seatedPerson(seed, name, driver) {
+  const o = genes(seed, WOMEN.has(name)), P0 = [], add = (w, h, d, x, y, z, c) => P0.push(cbox(w, h, d, x, y, z, c));
+  add(0.44, 0.55, 0.26, 0, 0.92, -0.14, o.shirt); add(0.34, 0.34, 0.32, 0, 1.39, -0.12, o.skin); add(0.38, 0.1, 0.36, 0, 1.59, -0.13, o.hair);
+  add(0.38, ['long', 'braids', 'ponytail'].includes(o.style) ? 0.55 : 0.28, 0.08, 0, ['long', 'braids', 'ponytail'].includes(o.style) ? 1.3 : 1.44, -0.3, o.hair);
+  for (const x of [-0.08, 0.08]) add(0.05, 0.05, 0.02, x, 1.42, 0.05, 0x111111);
+  for (const x of [-0.12, 0.12]) { add(0.17, 0.17, 0.5, x, 0.68, 0.14, o.pants); add(0.15, 0.4, 0.16, x, 0.5, 0.42, o.pants); }
+  for (const x of [-0.27, 0.27]) { add(0.1, 0.12, 0.3, x, 0.98, 0, o.shirt); add(0.09, 0.09, 0.3, x * (driver ? 0.7 : 0.8), driver ? 0.95 : 0.82, 0.26, o.skin); }
+  return new THREE.Mesh(mergeGeometries(P0, false), CITMAT);
+}
+function setOccupants(c, list) { // list: [{ seat: 0 driver | 1 front passenger | 2,3 sofa, seed, name }]
+  if (c.occ) { c.body.remove(c.occ); c.occ.children.forEach(m => m.geometry.dispose()); c.occ = null; }
+  if (!list.length || c.bike) return; const d = carDims(c), grp = (c.occ = new THREE.Group()), x = d.seatX;
+  for (const p of list) { const m = seatedPerson(p.seed, p.name, p.seat === 0); m.position.set([x, -x, x, -x][p.seat], 0, d.seatZ - (p.seat > 1 ? 0.95 : 0)); grp.add(m); }
+  c.body.add(grp);
+}
+const stranger = seat => { const name = pick(NAMES); return { seat, name, seed: name + Math.random() }; };
+const RIDERS = { inside: false, look: 0, t: 0 };
+const camBtn = document.createElement('button'); camBtn.textContent = '🎥 Inside view (I)';
+camBtn.style.cssText = 'position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:30;display:none;padding:8px 14px;border:0;border-radius:18px;background:#111c;color:#fff;font:600 13px sans-serif';
+document.body.appendChild(camBtn);
+const flipView = () => { RIDERS.inside = !RIDERS.inside; RIDERS.look = 0; };
+camBtn.addEventListener('click', flipView);
+addEventListener('keydown', e => { if (e.code === 'KeyI' && inCar && !/INPUT|TEXTAREA/.test(e.target.tagName)) flipView(); });
+addEventListener('pointermove', e => { if (RIDERS.inside && inCar && (document.pointerLockElement || e.buttons)) RIDERS.look = Math.max(-2.4, Math.min(2.4, RIDERS.look - e.movementX * 0.005)); });
+const mirrorRT = new THREE.WebGLRenderTarget(256, 80), mirrorCam = new THREE.PerspectiveCamera(32, 3.2, 0.5, 120);
+const mirrorMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.13), new THREE.MeshBasicMaterial({ map: mirrorRT.texture, side: THREE.DoubleSide }));
+mirrorMesh.scale.x = -1; mirrorMesh.rotation.y = Math.PI;
+function ridersTick() {
+  const c = inCar && !inCar.bike ? inCar : null;
+  camBtn.style.display = c ? 'block' : 'none';
+  if (c && c.occ && !c.keepOcc) setOccupants(c, []); // you took the wheel: the old driver gets out
+  const on = !!c && RIDERS.inside && !leaving;
+  const B = pmod && rigBones(pmod); if (B) B.Head.scale.setScalar(on ? 0.001 : 1);
+  if (!on) { if (mirrorMesh.parent) mirrorMesh.parent.remove(mirrorMesh); return; }
+  const d = carDims(c), h = c.h + RIDERS.look;
+  const eye = carLocal(c, d.seatX, 1.52, d.seatZ - 0.04); cam.position.copy(eye); cam.lookAt(eye.x + Math.sin(h) * 5, eye.y - 0.7, eye.z + Math.cos(h) * 5);
+  if (cam.fov !== 78) { cam.fov = 78; cam.updateProjectionMatrix(); }
+  if (mirrorMesh.parent !== c.body) c.body.add(mirrorMesh); mirrorMesh.position.set(0.05, 1.68, d.seatZ + 0.6);
+  if (++RIDERS.t % 4) return;
+  const from = carLocal(c, 0, 1.6, d.seatZ - 1.7); mirrorCam.position.copy(from); mirrorCam.lookAt(from.x - Math.sin(c.h) * 8, 1.2, from.z - Math.cos(c.h) * 8);
+  const old = ren.getRenderTarget(); ren.setRenderTarget(mirrorRT); ren.render(scene, mirrorCam); ren.setRenderTarget(old);
 }
 
 // ---- police stations: patrol cars roll out, officers arrest thugs and take them to the station ----
@@ -7106,6 +7209,7 @@ ren.setAnimationLoop(now => {
   { const pre = isTouch ? 'Tap DOOR: ' : 'Press E: '; let ht = ''; let carNear = null; if (!inCar) for (const c of cars) if (!c.dead && dist2(c.pos, P.pos) < 5) { carNear = c; break; } if (!inCar && !shopOpen) { if (shopNear()) ht = pre + 'open shop'; else { const u = nearestUse(), sv = u ? null : carServiceTarget(); if (u) ht = pre + USEN[u.f]; else if (sv) ht = pre + carServiceText(sv); else if (carNear) ht = pre + (carNear.bike ? 'get on bike' : 'open door'); else { const cz = nearestCitizen(); if (cz) ht = pre + 'talk to ' + cz.name + ' (' + (cz.label || cz.job) + ')'; } } } if (isTouch) { const cb = $('car'), want = !shopOpen && (inCar || !!ht); const lbl = inCar ? (inCar.bike ? 'OFF' : 'EXIT') : (carNear && !shopNear() && !nearestUse() ? 'DOOR' : 'USE'); if (cb._w !== want) { cb._w = want; cb.style.display = want ? 'flex' : 'none'; } if (cb._l !== lbl) { cb._l = lbl; cb.textContent = lbl; } } if (ht !== hintTxt) { hintTxt = ht; $('hint').textContent = ht; $('hint').style.display = ht ? 'block' : 'none'; } }
   miniT -= dt; if (miniT <= 0) { miniT = 0.066; if (!PL.on) drawMini(); }
   if (inCar) driveCar(dt); else if (enter) updateEnter(dt); else playerStep(dt);
+  ridersTick();
   updatePlayerModel(dt); if (typeof spaceTick === 'function') spaceTick(dt); carHeatTick(dt); carLidTick(dt); if (typeof hungerTick === 'function') hungerTick(dt); if (typeof homeLifeTick === 'function') homeLifeTick(dt); if (!inCar) engHudHide();
   if (held && mode === 'fight' && !inCar && !A51.fly) shoot();
   for (let i = enemies.length - 1; i >= 0; i--) { if (!enemies[i]) continue; if (enemies[i].dead) enemies.splice(i, 1); else enemyStep(enemies[i], dt); }

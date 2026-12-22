@@ -131,9 +131,9 @@ function brPickup(r, dt, car = inCar) {
   const v = r.vis;
   if (v.st === 'pickup') {
     visPlace(r, { x: v.pos.x, z: v.pos.z, h: Math.atan2(P.pos.x - v.pos.x, P.pos.z - v.pos.z), m: 'walk' }, dt, true);
-    if (car && Math.hypot(car.pos.x - v.pos.x, car.pos.z - v.pos.z) < 14 && Math.abs(car.speed) < 2) { unmatRes(r); v.st = 'riding'; phoneNotify(r, "Thanks for coming! I'm in. Let's go to your place."); }
+    if (car && Math.hypot(car.pos.x - v.pos.x, car.pos.z - v.pos.z) < 14 && Math.abs(car.speed) < 2) { unmatRes(r); v.st = 'riding'; v.car = car; if (car.body) { car.keepOcc = true; setOccupants(car, [{ seat: 1, name: r.name, seed: r.id + r.name }]); } phoneNotify(r, "Thanks for coming! I'm in. Let's go to your place."); }
     return;
   }
   const b = brHome(); v.pos.set(P.pos.x, 0, P.pos.z);
-  if (b && Math.hypot(b.x - P.pos.x, b.z - P.pos.z) < 30 && (!car || Math.abs(car.speed) < 1)) { v.st = 'wait'; v.wait = 100; v.pos.x += 3; v.h = 0; phoneNotify(r, "We're home. Thanks for the ride!"); }
+  if (b && Math.hypot(b.x - P.pos.x, b.z - P.pos.z) < 30 && (!car || Math.abs(car.speed) < 1)) { if (v.car && v.car.body) setOccupants(v.car, []); v.st = 'wait'; v.wait = 100; v.pos.x += 3; v.h = 0; phoneNotify(r, "We're home. Thanks for the ride!"); }
 }

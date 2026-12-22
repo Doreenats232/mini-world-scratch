@@ -63,7 +63,7 @@ function updateResidents(dt) {
     if (dd > 130 || (dd > 100 && !r.c && !r.car)) { if (r.c || r.car) unmatRes(r); continue; }
     if (w.m === 'car') {
       if (r.c) { removeCitizen(r.c); r.c = null; }
-      if (!r.car) { if (r.cool > 0) continue; const c = mkCar(w.x, w.z, w.h, r.col, false, null, true); c.ai = null; c.cm = r; r.car = c; }
+      if (!r.car) { if (r.cool > 0) continue; const c = mkCar(w.x, w.z, w.h, r.col, false, null, true); c.ai = null; c.cm = r; r.car = c; setOccupants(c, [{ seat: 0, name: r.name, seed: r.id + r.name }]); }
       const c = r.car, dh = Math.atan2(Math.sin(w.h - c.h), Math.cos(w.h - c.h)); c.pos.set(w.x, 0, w.z); c.h += dh * Math.min(1, dt * 5); c.mesh.position.copy(c.pos); c.mesh.rotation.y = c.h; c.speed = CAR_SP; animCar(c, dt, dh * 1.5, 0);
     } else {
       if (r.car) { if (r.car !== inCar) removeCar(r.car); r.car = null; }
