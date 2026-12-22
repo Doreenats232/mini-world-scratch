@@ -59,7 +59,7 @@ function indoorStep(c, dt) {
   const plan = indoorPlan(c, b); if (plan.act !== c.act) { c.act = plan.act; c.there = false; c.lying = c.sit = false; c.yoff = 0; }
   if (!c.there) { if (!navStep(c.nav, c.pos, plan.at, 1.8, dt)) { c.yaw = c.nav.h || c.yaw; animWalk(c, 2, dt); return; } c.there = true; }
   animStand(c);
-  if (c.act === 'sleep' && sp.bed) { c.lying = true; c.yoff = 0.45; c.yaw = sp.bed.rot; c.pos.x = sp.bed.x; c.pos.z = sp.bed.z; }
+  if (c.act === 'sleep' && sp.bed) { c.lying = true; c.yoff = 0.45; c.yaw = sp.bed.rot; c.pos.x = sp.bed.x + Math.sin(sp.bed.rot) * 0.8; c.pos.z = sp.bed.z + Math.cos(sp.bed.rot) * 0.8; }
   else if (c.act === 'tv' && sp.sofa) { c.sit = true; c.pos.x = sp.sofa.x; c.pos.z = sp.sofa.z; c.yaw = plan.yaw; c.lL.rotation.x = c.lR.rotation.x = -1.5; c.aL.rotation.x = c.aR.rotation.x = -0.4; }
   else { c.yaw = plan.yaw; if (c.act === 'cook') { c.aR.rotation.x = -1.1 + Math.sin(c.t * 9) * 0.35; c.aL.rotation.x = -0.9; } }
 }

@@ -1487,6 +1487,7 @@ function updateEnter(dt) {
 function updatePlayerModel(dt) {
   if (!SOLDIER) return;
   if (!pmod) { pmod = makeSoldier(null, 1.0); pmod.last = P.pos.clone(); pmod.face = 0; scene.add(pmod.root); }
+  if (SLEEP.on) { pmod.root.visible = true; pmod.root.rotation.order = 'YXZ'; pmod.root.rotation.y = SLEEP.rot; pmod.root.rotation.x = -Math.min(1, SLEEP.t) * 1.55; pmod.root.position.set(P.pos.x, Math.min(1, SLEEP.t) * 0.78, P.pos.z); soldAnim(pmod, 'Idle'); pmod.mixer.update(dt); armGun(pmod, _gv2.set(0, 0, 1), 0, false, null); return; }
   const cs = carSeatState();
   const show = (tpv && !inCar && !shopOpen && !A51.fly && !(typeof SOFA !== 'undefined' && SOFA.on)) || !!(cs && cs.visible); pmod.root.visible = show;
   if (!show) { pmod.last.copy(P.pos); if (!cs || !cs.attached) carDetachPmod(); return; }
@@ -3072,7 +3073,7 @@ function useIt(u) {
   else if (f === 'foodbuy') openFood(u.owner);
   else if (f === 'homemeal') homeMeal();
   else if (f === 'sofa') sofaSit(u.owner);
-  else if (f === 'bed') { dayT = 0.27; if (u.owner && u.owner.purpose === 'myhome') { P.hp = maxHp(); hud(); msg('😴 You slept in your own bed. Fully rested!', 2600); } else msg('You slept. Good morning!', 2200); sfx('click'); }
+  else if (f === 'bed') sleepStart(u);
 }
 function tryUse() { const u = nearestUse(); if (!u) return false; useIt(u); return true; }
 function updateUse(dt) {
@@ -4423,7 +4424,7 @@ function indoorStep(c, dt) {
   const plan = indoorPlan(c, b); if (plan.act !== c.act) { c.act = plan.act; c.there = false; c.lying = c.sit = false; c.yoff = 0; }
   if (!c.there) { if (!navStep(c.nav, c.pos, plan.at, 1.8, dt)) { c.yaw = c.nav.h || c.yaw; animWalk(c, 2, dt); return; } c.there = true; }
   animStand(c);
-  if (c.act === 'sleep' && sp.bed) { c.lying = true; c.yoff = 0.45; c.yaw = sp.bed.rot; c.pos.x = sp.bed.x; c.pos.z = sp.bed.z; }
+  if (c.act === 'sleep' && sp.bed) { c.lying = true; c.yoff = 0.45; c.yaw = sp.bed.rot; c.pos.x = sp.bed.x + Math.sin(sp.bed.rot) * 0.8; c.pos.z = sp.bed.z + Math.cos(sp.bed.rot) * 0.8; }
   else if (c.act === 'tv' && sp.sofa) { c.sit = true; c.pos.x = sp.sofa.x; c.pos.z = sp.sofa.z; c.yaw = plan.yaw; c.lL.rotation.x = c.lR.rotation.x = -1.5; c.aL.rotation.x = c.aR.rotation.x = -0.4; }
   else { c.yaw = plan.yaw; if (c.act === 'cook') { c.aR.rotation.x = -1.1 + Math.sin(c.t * 9) * 0.35; c.aL.rotation.x = -0.9; } }
 }
@@ -5553,21 +5554,22 @@ function homeWifeMake(b) {
 }
 function homeWifeStep(c, dt) {
   const b = myHomeB(); if (!b || !b.int) return; const sp = b.spots || {}, h = dayT * 24, slot = mealSlot();
+  if (SLEEP.on && SLEEP.wife === c) { const s = bedSpot(0.42, 0.8); c.act = 'sleep'; c.actT = 1; c.pos.set(s.x, 0, s.z); c.yaw = c.vyaw = SLEEP.rot; c.lying = true; c.yoff = 0.45; c.sit = false; animStand(c); return; }
   c.actT -= dt; if (c.act === 'welcome') c.actT = 3; if (c.actT <= 0) { c.actT = 3;
     let a; if (h >= 23 || h < 6) a = 'sleep'; else if (FAM.plate) a = 'serve'; else if (slot && FAM.pantry > 0 && FAM.mealDone !== FAM.days + slot) a = 'cook'; else if (FAM.clean < 85) a = 'clean'; else a = (c.act === 'tv' || c.act === 'idle') && Math.random() < 0.6 ? c.act : pick(['tv', 'idle', 'idle']);
     if (a === 'cook' && c.act !== 'cook') c.cookP = 0; if (a === 'clean' && c.act !== 'clean') { const cx = b.w / 2 - 2.6, cz = b.d / 2 - 2.6; c.wp = [[-cx, -cz], [cx, -cz], [cx, cz], [-cx, cz]].map(([x, z]) => new V3(b.x + x, 0, b.z + z)); c.wi = 0; } if (typeof SOFA !== 'undefined' && SOFA.on && a !== 'sleep') a = 'tvjoin'; c.act = a; if (a === 'cook' || a === 'serve') c.noteT = 0;
     if (!slot) c.hungryNote = 0; else if (slot && FAM.pantry <= 0 && FAM.mealDone !== FAM.days + slot && !c.hungryNote) { c.hungryNote = 1; const r = liveR(); if (r && contactOf(r)) phoneNotify(r, 'There is no food in the fridge! Can you buy groceries? 🛒'); } }
-  const front = (s, d) => s ? new V3(s.x + Math.sin(s.rot) * d, 0, s.z + Math.cos(s.rot) * d) : new V3(b.x, 0, b.z), bedP = sp.bed ? new V3(sp.bed.x + Math.sin(sp.bed.rot) * 0.1, 0, sp.bed.z + Math.cos(sp.bed.rot) * 0.1) : new V3(b.x, 0, b.z);
+  const front = (s, d) => s ? new V3(s.x + Math.sin(s.rot) * d, 0, s.z + Math.cos(s.rot) * d) : new V3(b.x, 0, b.z), bedP = sp.bed ? new V3(sp.bed.x + Math.sin(sp.bed.rot) * 0.8, 0, sp.bed.z + Math.cos(sp.bed.rot) * 0.8) : new V3(b.x, 0, b.z);
   let moving = false, lie = 0, sit = false;
   const go = (tg, yawTo) => { if (!moveToward(c, tg, 1.9, dt)) { moving = true; c.yaw = Math.atan2(tg.x - c.pos.x, tg.z - c.pos.z); return false; } if (yawTo !== undefined) c.yaw = yawTo; return true; };
-  if (c.act === 'welcome') { c.sit = false; c.lieA = 0; const d = Math.hypot(P.pos.x - c.pos.x, P.pos.z - c.pos.z); if (d > 1.15 && (c.wt || 0) < 6) { c.wt = (c.wt || 0) + dt; moveToward(c, new V3(P.pos.x, 0, P.pos.z), 2.8, dt); c.yaw = Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z); animWalk(c, 4, dt, 0.8); c.stand = false; } else { c.wt = (c.wt || 0) + dt; c.yaw = Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z); animStand(c); c.aL.rotation.x = c.aR.rotation.x = -1.5; if (!c.hugged) { c.hugged = 1; welcomeEffects(c); c.hugT = 0; } c.hugT += dt; if (c.hugT > 1.6) { c.act = 'idle'; c.hugged = 0; c.wt = 0; c.actT = 0; } } return; }
-  if (c.act === 'sleep') { if (go(bedP, sp.bed ? sp.bed.rot + Math.PI / 2 : 0)) lie = 1; }
+  if (c.act === 'welcome') { c.sit = c.lying = false; c.yoff = 0; c.lieA = 0; const d = Math.hypot(P.pos.x - c.pos.x, P.pos.z - c.pos.z); if (d > 1.15 && (c.wt || 0) < 6) { c.wt = (c.wt || 0) + dt; moveToward(c, new V3(P.pos.x, 0, P.pos.z), 2.8, dt); c.yaw = Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z); animWalk(c, 4, dt, 0.8); c.stand = false; } else { c.wt = (c.wt || 0) + dt; c.yaw = Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z); animStand(c); c.aL.rotation.x = c.aR.rotation.x = -1.5; if (!c.hugged) { c.hugged = 1; welcomeEffects(c); c.hugT = 0; } c.hugT += dt; if (c.hugT > 1.6) { c.act = 'idle'; c.hugged = 0; c.wt = 0; c.actT = 0; } } return; }
+  if (c.act === 'sleep') { if (go(bedP, sp.bed ? sp.bed.rot : 0)) lie = 1; }
   else if (c.act === 'cook') { const st = front(sp.stove, 0.95); if (go(st, sp.stove ? sp.stove.rot + Math.PI : 0)) { c.cookP = (c.cookP || 0) + dt; c.aR.rotation.x = -1.1 + Math.sin(c.t * 9) * 0.35; c.aL.rotation.x = -0.9; if (c.cookP >= HLIFE.cookT) { FAM.pantry--; FAM.plate = 1; FAM.mealDone = FAM.days + slot; famSave(); const r = liveR(); if (r && contactOf(r)) phoneNotify(r, pick(['The meal is ready! Come eat 🍲', 'Dinner is on the table, love! 🍽', 'Come and eat before it gets cold!'])); if (dist2(c.pos, P.pos) < 400) msg('🍲 ' + liveName() + ' made a meal. Eat it at the dining table (E)', 4000); c.act = 'serve'; c.actT = 2; } } }
   else if (c.act === 'serve') { if (go(new V3(b.x + 1.1, 0, b.z - 1.0), Math.PI)) { c.aR.rotation.x = 0; c.aL.rotation.x = 0; } }
   else if (c.act === 'clean') { const w = c.wp && c.wp[c.wi % 4]; if (w && go(w)) { c.wi++; } c.aR.rotation.x = -0.9 + Math.sin(c.t * 7) * 0.5; c.aL.rotation.x = -0.7; }
   else if (c.act === 'tv' || c.act === 'tvjoin') { const sf = sp.sofa ? new V3(sp.sofa.x + Math.cos(sp.sofa.rot) * 0.55, 0, sp.sofa.z - Math.sin(sp.sofa.rot) * 0.55) : new V3(b.x, 0, b.z); if (go(sf, sp.sofa ? sp.sofa.rot : 0)) sit = true; }
   else { if (go(front(sp.fridge, 1.6), sp.fridge ? sp.fridge.rot + Math.PI : 0)) { /* standing */ } }
-  c.lieA += (lie - (c.lieA || 0)) * Math.min(1, dt * 3); c.sit = sit; c.stand = !moving;
+  c.lying = !!lie; c.yoff = lie ? 0.45 : 0; c.sit = sit; c.stand = !moving;
   if (moving) animWalk(c, 3.4, dt, 0.7); else if (c.act !== 'cook' && c.act !== 'clean') animStand(c);
   if (sit) { c.lL.rotation.x = -1.5; c.lR.rotation.x = -1.5; c.aL.rotation.x = -0.5; c.aR.rotation.x = -0.5; }
   if (c.act === 'clean' && c.wp) FAM.clean = Math.min(100, FAM.clean + dt * 6);
@@ -5587,6 +5589,42 @@ function homeLifeTick(dt) {
     { const m = Math.min(b.w, b.d) / 2 - 0.4, ins = Math.abs(P.pos.x - b.x) < m && Math.abs(P.pos.z - b.z) < m, w = b.int.wife; if (ins && !HLIFE.inside && w && FAM.liveIn != null && !(typeof SOFA !== 'undefined' && SOFA.on)) { if (w.act === 'sleep') msg('😴 ' + liveName() + ' is asleep. Do not wake her.', 2200); else if (clock - (HLIFE.welcomeT || -999) > 90) { HLIFE.welcomeT = clock; w.act = 'welcome'; w.wt = 0; w.hugged = 0; } } HLIFE.inside = ins; }
     if (b.int.plateM) b.int.plateM.visible = !!FAM.plate;
   }
+}
+
+// ---------- Sleeping: you really lie down; a partner who lives with you gets in beside you ----------
+const SLEEP = { on: false, t: 0, u: null, wife: null, slept: false, el: document.createElement('div') };
+SLEEP.el.style.cssText = 'position:fixed;inset:0;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font:bold 28px sans-serif;z-index:55;pointer-events:none;opacity:0';
+document.body.appendChild(SLEEP.el);
+function bedSpot(side, along) { // bed-local -> world; the headboard is at -z
+  const s = Math.sin(SLEEP.rot), c = Math.cos(SLEEP.rot); return new V3(SLEEP.pos.x + side * c + along * s, 0, SLEEP.pos.z - side * s + along * c);
+}
+function sleepStart(u) {
+  if (SLEEP.on) return;
+  u.grp.updateWorldMatrix(true, false); const p = new V3(), q = new THREE.Quaternion(); u.grp.getWorldPosition(p); u.grp.getWorldQuaternion(q);
+  if (!u.grp.children.length) p.z -= 1.35; // New Harbor beds use an empty "use" point in front of the bed
+  SLEEP.pos = p; SLEEP.rot = new THREE.Euler().setFromQuaternion(q, 'YXZ').y; SLEEP.on = true; SLEEP.t = 0; SLEEP.u = u; SLEEP.slept = false; SLEEP.back = P.pos.clone();
+  const b = u.owner, w = b && b.purpose === 'myhome' && b.int ? b.int.wife : null;
+  SLEEP.wife = w && !w.dead && !FAM.caught ? w : null; if (SLEEP.wife) SLEEP.wife.fleeT = SLEEP.wife.downT = 0; // a scare from earlier must not keep her out of bed
+  sfx('click');
+}
+function sleepTick(dt) {
+  SLEEP.t += dt; const t = SLEEP.t; if (SLEEP.wife) SLEEP.wife.fleeT = SLEEP.wife.downT = 0;
+  const at = bedSpot(-0.42, 0.8); P.pos.set(at.x, 0, at.z);
+  const eye = bedSpot(0, 2.1), head = bedSpot(0, -0.4); cam.position.set(eye.x, 2.5, eye.z); cam.lookAt(head.x, 0.6, head.z);
+  SLEEP.el.style.opacity = String(Math.max(0, Math.min(1, t < 6.5 ? (t - 3.5) / 1 : 7.5 - t)));
+  SLEEP.el.textContent = SLEEP.wife ? '💕 Zzz…' : '😴 Zzz…';
+  if (t > 5 && !SLEEP.slept) { SLEEP.slept = true; sleepRest(); }
+  if (t > 7.5) sleepEnd();
+}
+function sleepRest() {
+  const mine = SLEEP.u.owner && SLEEP.u.owner.purpose === 'myhome';
+  if (SLEEP.wife && FAM.spouse && FAM.liveIn === FAM.spouse.id && !FAM.preg && FAM.kids.length < 4 && FAM.age < 55 && Math.random() < 0.5) FAM.preg = { t: (1.27 - dayT) % 1, told: 0 };
+  dayT = 0.27; famSave(); if (mine) { P.hp = maxHp(); hud(); }
+}
+function sleepEnd() {
+  SLEEP.on = false; SLEEP.el.style.opacity = '0'; SLEEP.wife = null; P.pos.copy(SLEEP.back);
+  if (pmod) { pmod.root.rotation.x = 0; pmod.last.copy(P.pos); }
+  msg('☀️ Good morning! You slept well', 2500);
 }
 
 // ---------- Player bank heists: every bank has a vault at the back. Buy/use a thermal drill (25 s, alarm + 3 stars), grab cash stacks and gold, dodge armed guards and dye packs, escape the police ----------
@@ -7535,7 +7573,7 @@ ren.setAnimationLoop(now => {
   updateSky(dt); updateUse(dt); elevTick(dt); carFxTick(dt); fxTick(dt); gpsTick(dt); if (!PL.on) { updateCitizens(dt); instLife(dt); policeTick(dt); bankTick(dt); prisonTick(dt); updateResidents(dt); updateTraffic(dt); } updateViewmodel(dt); updateFx(dt); updateCarFx(dt); updateSoldiers(dt);
   { const pre = isTouch ? 'Tap DOOR: ' : 'Press E: '; let ht = ''; let carNear = null; if (!inCar) for (const c of cars) if (!c.dead && dist2(c.pos, P.pos) < 5) { carNear = c; break; } if (!inCar && !shopOpen) { if (shopNear()) ht = pre + 'open shop'; else { const u = nearestUse(), sv = u ? null : carServiceTarget(); if (u) ht = pre + USEN[u.f]; else if (sv) ht = pre + carServiceText(sv); else if (carNear) ht = pre + (carNear.bike ? 'get on bike' : 'open door'); else { const cz = nearestCitizen(); if (cz) ht = pre + 'talk to ' + cz.name + ' (' + (cz.label || cz.job) + ')'; } } } if (isTouch) { const cb = $('car'), want = !shopOpen && (inCar || !!ht); const lbl = inCar ? (inCar.bike ? 'OFF' : 'EXIT') : (carNear && !shopNear() && !nearestUse() ? 'DOOR' : 'USE'); if (cb._w !== want) { cb._w = want; cb.style.display = want ? 'flex' : 'none'; } if (cb._l !== lbl) { cb._l = lbl; cb.textContent = lbl; } } if (ht !== hintTxt) { hintTxt = ht; $('hint').textContent = ht; $('hint').style.display = ht ? 'block' : 'none'; } }
   miniT -= dt; if (miniT <= 0) { miniT = 0.066; if (!PL.on) drawMini(); }
-  if (inCar) driveCar(dt); else if (enter) updateEnter(dt); else playerStep(dt);
+  if (SLEEP.on) sleepTick(dt); else if (inCar) driveCar(dt); else if (enter) updateEnter(dt); else playerStep(dt);
   ridersTick(); taxiTick(dt); speedoTick();
   updatePlayerModel(dt); if (typeof spaceTick === 'function') spaceTick(dt); carHeatTick(dt); carLidTick(dt); if (typeof hungerTick === 'function') hungerTick(dt); if (typeof homeLifeTick === 'function') homeLifeTick(dt); if (typeof couchTick === 'function') couchTick(dt); if (!inCar) engHudHide();
   if (held && mode === 'fight' && !inCar && !A51.fly) shoot();

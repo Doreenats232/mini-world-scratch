@@ -28,6 +28,7 @@ function updateEnter(dt) {
 function updatePlayerModel(dt) {
   if (!SOLDIER) return;
   if (!pmod) { pmod = makeSoldier(null, 1.0); pmod.last = P.pos.clone(); pmod.face = 0; scene.add(pmod.root); }
+  if (SLEEP.on) { pmod.root.visible = true; pmod.root.rotation.order = 'YXZ'; pmod.root.rotation.y = SLEEP.rot; pmod.root.rotation.x = -Math.min(1, SLEEP.t) * 1.55; pmod.root.position.set(P.pos.x, Math.min(1, SLEEP.t) * 0.78, P.pos.z); soldAnim(pmod, 'Idle'); pmod.mixer.update(dt); armGun(pmod, _gv2.set(0, 0, 1), 0, false, null); return; }
   const cs = carSeatState();
   const show = (tpv && !inCar && !shopOpen && !A51.fly && !(typeof SOFA !== 'undefined' && SOFA.on)) || !!(cs && cs.visible); pmod.root.visible = show;
   if (!show) { pmod.last.copy(P.pos); if (!cs || !cs.attached) carDetachPmod(); return; }

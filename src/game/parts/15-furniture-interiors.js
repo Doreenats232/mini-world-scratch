@@ -81,7 +81,7 @@ function useIt(u) {
   else if (f === 'foodbuy') openFood(u.owner);
   else if (f === 'homemeal') homeMeal();
   else if (f === 'sofa') sofaSit(u.owner);
-  else if (f === 'bed') { dayT = 0.27; if (u.owner && u.owner.purpose === 'myhome') { P.hp = maxHp(); hud(); msg('😴 You slept in your own bed. Fully rested!', 2600); } else msg('You slept. Good morning!', 2200); sfx('click'); }
+  else if (f === 'bed') sleepStart(u);
 }
 function tryUse() { const u = nearestUse(); if (!u) return false; useIt(u); return true; }
 function updateUse(dt) {
