@@ -55,6 +55,7 @@ function marry(r) {
 }
 function famSorry() { if (!FAM.caught) return; if (money < 300) return msg('💐 Flowers and apology cost $300', 2000); money -= 300; hud(); FAM.caught = 0; famSave(); const r = famR(); if (r) phoneNotify(r, 'I forgive you. Do it again and I am gone.'); }
 function famPhone(r, e) {
+  if (canAdminWed(r)) { const w = document.createElement('button'); w.textContent = '⚡ Make my wife (admin)'; w.style.background = '#d4112e'; w.onclick = () => { adminWed(r); renderPhone(); }; e.appendChild(w); }
   const a = FAM.aff[r.id] || 0, add = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.style.background = '#c2185b'; b.onclick = () => { famAct(r, f); renderPhone(); }; e.appendChild(b); };
   const d = document.createElement('div'); d.style.cssText = 'margin-top:6px;font-size:13px'; d.textContent = FAM.spouse && FAM.spouse.id === r.id ? '💍 Your spouse ' + hearts(100) : 'Affection ' + hearts(a) + ' ' + a + '%'; e.appendChild(d);
   if (FAM.spouse && FAM.spouse.id === r.id) { add(FAM.liveIn === r.id ? '📦 Ask her to move out' : '🏠 Ask her to move in', FAM.liveIn === r.id ? 'moveout' : 'movein'); add('💬 Sweet talk', 'chat'); add('🎁 Gift $50', 'gift'); if (FAM.caught) { const b = document.createElement('button'); b.textContent = '🙏 Apologise $300'; b.style.background = '#2e7d32'; b.onclick = () => { famSorry(); renderPhone(); }; e.appendChild(b); } add(FAM.preg ? '🤰 Pregnant: month ' + famMonth() + '/9' : '🌙 Spend the night together', 'night'); }

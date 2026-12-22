@@ -28,3 +28,30 @@ addEventListener('keydown', e => { if (e.key === 'F9') { e.preventDefault(); adm
   adminLabel(); if (was === '1') setTimeout(() => adminSet(1), 600); }
 
 { const nb = $('adminnums'); if (nb) nb.addEventListener('click', () => { if (!ADMIN.on) { msg('Turn admin mode on first (F9)', 1800); return; } let n = 0; for (const r of residents) if (!contactOf(r)) { contacts.push({ r, log: [] }); n++; } msg('📱 Admin: ' + n + ' numbers added to your phone', 2400); }); }
+
+// ---------- admin testing: instant wife (adult women only), and a reset back to how it was before ----------
+const TESTKEY = 'mw_fam_before_admin';
+const canAdminWed = r => !!(ADMIN.on && r && WOMEN.has(r.name) && !(FAM.spouse && FAM.spouse.id === r.id));
+function adminWed(r) {
+  if (!canAdminWed(r)) return false;
+  try { if (localStorage.getItem(TESTKEY) === null) { famSave(); localStorage.setItem(TESTKEY, localStorage.getItem('mw_fam') || 'null'); } } catch (e) {}
+  for (const x of residents) x.fam = 0; // the previous test wife goes back to her own life
+  if (!contactOf(r)) contacts.push({ r, log: [], last: Date.now() });
+  const m = money; FAM.caught = 0; marry(r); money = m; hud(); return true;
+}
+function adminFamReset() {
+  let s = null; try { s = localStorage.getItem(TESTKEY); } catch (e) {}
+  if (s === null) { msg('Nothing to reset', 1800); return; }
+  try { if (s === 'null') localStorage.removeItem('mw_fam'); else localStorage.setItem('mw_fam', s); localStorage.removeItem(TESTKEY); } catch (e) {}
+  location.reload();
+}
+const wedBtn = document.createElement('button'), resetBtn = document.createElement('button');
+const pillCss = 'position:fixed;left:14px;z-index:50;display:none;padding:8px 12px;border:0;border-radius:16px;color:#fff;font:700 12px system-ui,sans-serif;';
+wedBtn.style.cssText = pillCss + 'top:204px;background:#c2185b'; resetBtn.style.cssText = pillCss + 'top:244px;background:#444';
+resetBtn.textContent = '↩ Reset test marriage'; resetBtn.onclick = adminFamReset; document.body.append(wedBtn, resetBtn);
+let wedTarget = null; wedBtn.onclick = () => { adminWed(wedTarget); };
+setInterval(() => {
+  const c = ADMIN.on && !inCar && !phoneOpen ? nearestCitizen() : null; wedTarget = c && canAdminWed(c.res) ? c.res : null;
+  wedBtn.style.display = wedTarget ? 'block' : 'none'; if (wedTarget) wedBtn.textContent = '⚡ Make ' + wedTarget.name + ' my wife';
+  let has = false; try { has = localStorage.getItem(TESTKEY) !== null; } catch (e) {} resetBtn.style.display = ADMIN.on && has ? 'block' : 'none';
+}, 300);
