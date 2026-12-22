@@ -51,7 +51,7 @@ ren.setAnimationLoop(now => {
   miniT -= dt; if (miniT <= 0) { miniT = 0.066; if (!PL.on) drawMini(); }
   if (inCar) driveCar(dt); else if (enter) updateEnter(dt); else playerStep(dt);
   ridersTick(); speedoTick();
-  updatePlayerModel(dt); if (typeof spaceTick === 'function') spaceTick(dt); carHeatTick(dt); carLidTick(dt); if (typeof hungerTick === 'function') hungerTick(dt); if (typeof homeLifeTick === 'function') homeLifeTick(dt); if (!inCar) engHudHide();
+  updatePlayerModel(dt); if (typeof spaceTick === 'function') spaceTick(dt); carHeatTick(dt); carLidTick(dt); if (typeof hungerTick === 'function') hungerTick(dt); if (typeof homeLifeTick === 'function') homeLifeTick(dt); if (typeof couchTick === 'function') couchTick(dt); if (!inCar) engHudHide();
   if (held && mode === 'fight' && !inCar && !A51.fly) shoot();
   for (let i = enemies.length - 1; i >= 0; i--) { if (!enemies[i]) continue; if (enemies[i].dead) enemies.splice(i, 1); else enemyStep(enemies[i], dt); }
   spawnT -= dt; if (!PL.on && spawnT <= 0 && enemies.length < (inSlum(P.pos.x, P.pos.z) ? 18 : 10)) { spawnEnemy(); spawnT = 3; }

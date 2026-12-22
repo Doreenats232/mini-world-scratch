@@ -1167,6 +1167,7 @@ function hurt(n, force) {
 function jump() { if (P.ground) { P.vel.y = PL.jv; P.ground = false; } }
 function playerStep(dt) {
   if (typeof RIDE !== 'undefined' && RIDE.on) { rideStep(dt); return; }
+  if (typeof SOFA !== 'undefined' && SOFA.on) { sofaStep(dt); return; }
   if (A51.fly) { ufoStep(dt); return; }
   const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) - joy.y, s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + joy.x;
   const sin = Math.sin(P.yaw), cos = Math.cos(P.yaw);
@@ -1487,7 +1488,7 @@ function updatePlayerModel(dt) {
   if (!SOLDIER) return;
   if (!pmod) { pmod = makeSoldier(null, 1.0); pmod.last = P.pos.clone(); pmod.face = 0; scene.add(pmod.root); }
   const cs = carSeatState();
-  const show = (tpv && !inCar && !shopOpen && !A51.fly) || !!(cs && cs.visible); pmod.root.visible = show;
+  const show = (tpv && !inCar && !shopOpen && !A51.fly && !(typeof SOFA !== 'undefined' && SOFA.on)) || !!(cs && cs.visible); pmod.root.visible = show;
   if (!show) { pmod.last.copy(P.pos); if (!cs || !cs.attached) carDetachPmod(); return; }
   if (cs && cs.attached) {                                   // sitting in the car (or climbing in / out): the model rides on the car body
     carAttachPmod(cs.c); pmod.root.position.copy(cs.lp); pmod.root.rotation.y = cs.ly; pmod.root.scale.setScalar(cs.sc); pmod.last.copy(P.pos);
@@ -1555,6 +1556,7 @@ function mkCar(x, z, h, col, owned = false, type, ai = false) {
 mkCar(25, 45, 0, 0xd62828, false, 'sedan_sports'); mkCar(45, 25, Math.PI / 2, 0xf5c518, false, 'taxi'); mkCar(-25, -5, 0, 0x2a9d8f, false, 'suv'); mkCar(75, -25, Math.PI / 2, 0xf4a261, false, 'delivery');
 mkBike(30, 33, 0.6); mkBike(18, 12, -0.8); mkBike(-20, 8, 2.2);
 function toggleCar() {
+  if (typeof SOFA !== 'undefined' && SOFA.on) { sofaStand(); return; }
   if (RIDE.on) { rideOff(); return; }
   if (enter || leaving) return;
   if (!inCar && shopNear()) { openShop(); return; }
@@ -2862,6 +2864,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyV') toggleView();
   if (e.code === 'KeyM') toggleMute();
   if (e.code === 'KeyR') swapWeapon();
+  if (typeof SOFA !== 'undefined' && SOFA.on && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { tvChannel(e.code === 'ArrowRight' ? 1 : -1); e.preventDefault(); }
   if (e.code === 'KeyE') toggleCar();
   if (e.code === 'KeyY' && typeof askKey === 'function') askKey();
   if (e.code === 'KeyX' && !shopOpen && typeof eatSnack === 'function') eatSnack();
@@ -2993,7 +2996,7 @@ function mkFurn(type, g) {
   const legs = (w, d, h, col, th) => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(g, th, h, th, sx * w, h / 2, sz * d, col); };
   switch (type) {
     case 'sofa': bx(g, 2.2, 0.45, 0.95, 0, 0.225, 0, 0x3a4a6b); bx(g, 2.2, 0.55, 0.22, 0, 0.72, -0.4, 0x2f3d5a); bx(g, 0.22, 0.32, 0.95, -1.1, 0.6, 0, 0x2f3d5a); bx(g, 0.22, 0.32, 0.95, 1.1, 0.6, 0, 0x2f3d5a); bx(g, 0.95, 0.12, 0.7, -0.5, 0.5, 0.1, 0x4a5d85); bx(g, 0.95, 0.12, 0.7, 0.5, 0.5, 0.1, 0x4a5d85); break;
-    case 'tv': bx(g, 1.8, 0.5, 0.5, 0, 0.25, 0, 0x4a3320); bx(g, 1.5, 0.85, 0.07, 0, 1.0, 0.02, 0x0b0d12); bx(g, 1.4, 0.74, 0.02, 0, 1.0, 0.065, 0x1a3a5c); break;
+    case 'tv': bx(g, 1.8, 0.5, 0.5, 0, 0.25, 0, 0x4a3320); bx(g, 1.5, 0.85, 0.07, 0, 1.0, 0.02, 0x0b0d12); g.userData.screen = bx(g, 1.4, 0.74, 0.02, 0, 1.0, 0.065, 0x1a3a5c); break;
     case 'ctable': bx(g, 1.2, 0.08, 0.6, 0, 0.42, 0, 0x5a3b22); for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(g, 0.07, 0.4, 0.07, sx * 0.52, 0.2, sz * 0.24, 0x3b2616); break;
     case 'bed': bx(g, 1.8, 0.45, 1.9, 0, 0.225, 0, 0x6b4423); bx(g, 1.7, 0.22, 1.3, 0, 0.56, 0.3, 0xf2f2f2); bx(g, 1.0, 0.14, 0.4, 0, 0.7, -0.65, 0x4dabf7); bx(g, 1.8, 0.9, 0.12, 0, 0.7, -0.95, 0x6b4423); break;
     case 'table': bx(g, 1.8, 0.12, 1.2, 0, 0.85, 0, 0x9c6b3a); legs(0.8, 0.5, 0.85, 0x7a5230, 0.12); break;
@@ -3045,7 +3048,7 @@ function updateDoors(dt) {
 
 // ---------- interactive fixtures (E to use) ----------
 const useables = [], USEF = new Set(['lamp', 'sink', 'toilet', 'fridge', 'stove', 'bed']);
-const USEN = { foodbuy: 'buy food', homemeal: 'eat the meal', nasadesk: 'ask reception', lamp: 'switch lamp', sink: 'turn tap', toilet: 'flush', fridge: 'open fridge', stove: 'use stove', bed: 'sleep' };
+const USEN = { foodbuy: 'buy food', homemeal: 'eat the meal', sofa: 'sit and watch TV', nasadesk: 'ask reception', lamp: 'switch lamp', sink: 'turn tap', toilet: 'flush', fridge: 'open fridge', stove: 'use stove', bed: 'sleep' };
 function regUse(grp, f, owner) { const u = { grp, f, owner, st: 0, t: 0, snd: 0 }; useables.push(u); return u; }
 function unregOwner(o) { for (let i = useables.length - 1; i >= 0; i--) if (useables[i].owner === o) useables.splice(i, 1); }
 function nearestUse() { let b = null, bd = 2.8; for (const u of useables) { const d = Math.hypot(u.grp.position.x - P.pos.x, u.grp.position.z - P.pos.z); if (d < bd && Math.abs(u.grp.position.y - P.pos.y) < 2.5) { bd = d; b = u; } } return b; }
@@ -3067,6 +3070,7 @@ function useIt(u) {
   else if (f.startsWith('pl')) planetUse(f, u.owner);
   else if (f === 'foodbuy') openFood(u.owner);
   else if (f === 'homemeal') homeMeal();
+  else if (f === 'sofa') sofaSit(u.owner);
   else if (f === 'bed') { dayT = 0.27; if (u.owner && u.owner.purpose === 'myhome') { P.hp = maxHp(); hud(); msg('😴 You slept in your own bed. Fully rested!', 2600); } else msg('You slept. Good morning!', 2200); sfx('click'); }
 }
 function tryUse() { const u = nearestUse(); if (!u) return false; useIt(u); return true; }
@@ -3093,7 +3097,7 @@ function mkCityDoor(b) {
 function spawnInterior(b) {
   let sd = (b.id * 7919 + 13) % 2147483647 || 1; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   const kind = !b.purpose && isHomeB(b) ? 'home' : b.purpose ? ({ school: 'school', university: 'prison', company: 'office', nasa: 'prison', mall: 'prison', myhome: 'myhome', market: 'store', diner: 'cafe', police: 'office', bank: 'office', prison: 'prison' })[b.purpose] : ['home', 'office', 'store', 'cafe'][Math.floor(r() * 4)], groups = [], PI = Math.PI, crowd = [];
-  const furnBoxes = []; const put = (type, x, z, rot) => { if (b.purpose === 'myhome' || kind === 'home') (b.spots = b.spots || {})[type] = { x, z, rot }; if (!['rug', 'chair', 'lamp', 'bed', 'sofa', 'tv'].includes(type)) furnBoxes.push(new THREE.Box3(new V3(x - 0.35, 0, z - 0.35), new V3(x + 0.35, 1, z + 0.35))); if (b.vault && x > b.vault.x0 && x < b.vault.x1 && z > b.vault.z0 && z < b.vault.z1) return; if (b.shaft && x > b.shaft.x0 - 1 && x < b.shaft.x1 + 1 && z > b.shaft.z0 - 1 && z < b.shaft.z1 + 1) return; const g = new THREE.Group(); mkFurn(type, g); g.position.set(x, 0, z); g.rotation.y = rot; scene.add(g); groups.push(g); if (USEF.has(type)) regUse(g, type, b); };
+  const furnBoxes = []; const put = (type, x, z, rot) => { if (b.purpose === 'myhome' || kind === 'home') (b.spots = b.spots || {})[type] = { x, z, rot }; if (!['rug', 'chair', 'lamp', 'bed', 'sofa', 'tv'].includes(type)) furnBoxes.push(new THREE.Box3(new V3(x - 0.35, 0, z - 0.35), new V3(x + 0.35, 1, z + 0.35))); if (b.vault && x > b.vault.x0 && x < b.vault.x1 && z > b.vault.z0 && z < b.vault.z1) return; if (b.shaft && x > b.shaft.x0 - 1 && x < b.shaft.x1 + 1 && z > b.shaft.z0 - 1 && z < b.shaft.z1 + 1) return; const g = new THREE.Group(); mkFurn(type, g); if ((b.purpose === 'myhome' || kind === 'home') && b.spots && b.spots[type]) b.spots[type].g = g; g.position.set(x, 0, z); g.rotation.y = rot; scene.add(g); groups.push(g); if (USEF.has(type)) regUse(g, type, b); };
   const slots = [];
   for (const sr of [0, PI / 2, PI, -PI / 2]) {
     const sx = Math.round(Math.sin(sr)), sz = Math.round(Math.cos(sr)), tx = Math.round(Math.cos(sr)), tz = -Math.round(Math.sin(sr));
@@ -3116,7 +3120,7 @@ function spawnInterior(b) {
   if (b.purpose === 'myhome' || kind === 'home') { const sl = slots[WALL.length] || slots[slots.length - 1]; if (sl) { const sr = sl.rot - PI, sx = Math.sin(sr), sz = Math.cos(sr); put('tv', sl.x, sl.z, sl.rot); put('sofa', b.x + sx * 2.5, b.z + sz * 2.5, sr); put('ctable', b.x + sx * 3.5, b.z + sz * 3.5, sr); } }
   if (b.purpose === 'market' || b.purpose === 'diner') { const fg = new THREE.Group(); fg.position.set(b.x, 0, b.z); scene.add(fg); groups.push(fg); const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.45), new THREE.MeshBasicMaterial({ map: signTex(b.purpose === 'market' ? 'BUY FOOD' : 'ORDER FOOD', 'press E', b.purpose === 'market' ? '#c0392b' : '#e67e22', '#ffffff') })); sg.position.y = 1.9; sg.rotation.y = b.ry; fg.add(sg); regUse(fg, 'foodbuy', b); }
   b.int = { furn: furnBoxes, groups, crowd, door: mkCityDoor(b), slots: slots.slice() };
-  if (b.purpose === 'myhome') { const tg = new THREE.Group(); tg.position.set(b.x, 0, b.z); scene.add(tg); groups.push(tg); regUse(tg, 'homemeal', b); const pl = new THREE.Group(); pl.add(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.03, 12), new THREE.MeshLambertMaterial({ color: 0xffffff }))); const fd = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), new THREE.MeshLambertMaterial({ color: 0xc8742a })); fd.position.y = 0.1; fd.scale.y = 0.6; pl.add(fd); pl.position.set(0.6, 0.78, -0.2); pl.visible = !!FAM.plate; tg.add(pl); b.int.plateM = pl; homeDecor(b); }
+  if (b.purpose === 'myhome') { const tg = new THREE.Group(); tg.position.set(b.x, 0, b.z); scene.add(tg); groups.push(tg); regUse(tg, 'homemeal', b); { const sf = b.spots && b.spots.sofa; if (sf) { const sg = new THREE.Group(); sg.position.set(sf.x, 0, sf.z); scene.add(sg); groups.push(sg); regUse(sg, 'sofa', b); } } const pl = new THREE.Group(); pl.add(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.03, 12), new THREE.MeshLambertMaterial({ color: 0xffffff }))); const fd = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), new THREE.MeshLambertMaterial({ color: 0xc8742a })); fd.position.y = 0.1; fd.scale.y = 0.6; pl.add(fd); pl.position.set(0.6, 0.78, -0.2); pl.visible = !!FAM.plate; tg.add(pl); b.int.plateM = pl; homeDecor(b); }
   if (kind === 'prison') { if (b.purpose === 'mall') b.int.pkeys = buildMallInterior(b, groups); else if (b.purpose === 'university') b.int.pkeys = buildUniInterior(b, groups); else if (b.purpose === 'nasa') { const r = buildNasaInterior(b, groups); b.int.pkeys = r.keys; b.int.ndoors = r.doors; } else b.int.pkeys = buildPrisonInterior(b, groups); }
   if (b.floors >= 2 && b.shaft) b.int.elev = mkElevator(b, groups);
   if (typeof glbSyncBldInt === 'function') glbSyncBldInt(b);
@@ -5408,7 +5412,7 @@ function famTalk(c) {
   const f = c.fam; if (!f) return false;
   if (f.key === 'wife' && c.act === 'sleep') { citizenSay(c, '😴 Zzz…'); return true; }
   if (f.kid) { const k = f.kid; if (k.pm !== FAM.days && money >= 20) { k.pm = FAM.days; money -= 20; hud(); citizenSay(c, 'Thanks for the pocket money!'); msg('💵 ' + k.n + ' got $20 pocket money', 2000); } else citizenSay(c, pick([k.age < 5 ? 'Goo goo!' : 'Hi!', 'Play with me!', 'I love you!', 'Look what I drew!'])); return true; }
-  if (FAM.spouse && !FAM.caught && FAM.days !== (FAM.hug || -1)) { FAM.hug = FAM.days; P.hp = Math.min(maxHp(), P.hp + 30); citizenSay(c, pick(['Welcome back, love. 💕', 'Come here, a hug will help.', 'Dinner is ready!'])); msg('🤗 Hug: +30 HP', 2000); } else citizenSay(c, FAM.preg ? pick(['The baby kicked today!', 'Month ' + famMonth() + ' already. I am so excited!', 'Can you get me something sweet?']) : pick(['I love you.', 'Be careful out there.', 'Our kids are doing great.']));
+  if (FAM.spouse && !FAM.caught && FAM.days !== (FAM.hug || -1)) { FAM.hug = FAM.days; P.hp = Math.min(maxHp(), P.hp + 30); citizenSay(c, pick(['Welcome back, love. 💕', 'Come here, a hug will help.', 'Dinner is ready!'])); msg('🤗 Hug: +30 HP', 2000); } else citizenSay(c, (f.key === 'wife' ? wifeLine() : null) || (FAM.preg ? pick(['The baby kicked today!', 'Month ' + famMonth() + ' already. I am so excited!', 'Can you get me something sweet?']) : pick(['I love you.', 'Be careful out there.', 'Our kids are doing great.'])));
   return true;
 }
 
@@ -5465,18 +5469,19 @@ function homeWifeMake(b) {
 }
 function homeWifeStep(c, dt) {
   const b = myHomeB(); if (!b || !b.int) return; const sp = b.spots || {}, h = dayT * 24, slot = mealSlot();
-  c.actT -= dt; if (c.actT <= 0) { c.actT = 3;
+  c.actT -= dt; if (c.act === 'welcome') c.actT = 3; if (c.actT <= 0) { c.actT = 3;
     let a; if (h >= 23 || h < 6) a = 'sleep'; else if (FAM.plate) a = 'serve'; else if (slot && FAM.pantry > 0 && FAM.mealDone !== FAM.days + slot) a = 'cook'; else if (FAM.clean < 85) a = 'clean'; else a = (c.act === 'tv' || c.act === 'idle') && Math.random() < 0.6 ? c.act : pick(['tv', 'idle', 'idle']);
-    if (a === 'cook' && c.act !== 'cook') c.cookP = 0; if (a === 'clean' && c.act !== 'clean') { const cx = b.w / 2 - 2.6, cz = b.d / 2 - 2.6; c.wp = [[-cx, -cz], [cx, -cz], [cx, cz], [-cx, cz]].map(([x, z]) => new V3(b.x + x, 0, b.z + z)); c.wi = 0; } c.act = a; if (a === 'cook' || a === 'serve') c.noteT = 0;
+    if (a === 'cook' && c.act !== 'cook') c.cookP = 0; if (a === 'clean' && c.act !== 'clean') { const cx = b.w / 2 - 2.6, cz = b.d / 2 - 2.6; c.wp = [[-cx, -cz], [cx, -cz], [cx, cz], [-cx, cz]].map(([x, z]) => new V3(b.x + x, 0, b.z + z)); c.wi = 0; } if (typeof SOFA !== 'undefined' && SOFA.on && a !== 'sleep') a = 'tvjoin'; c.act = a; if (a === 'cook' || a === 'serve') c.noteT = 0;
     if (!slot) c.hungryNote = 0; else if (slot && FAM.pantry <= 0 && FAM.mealDone !== FAM.days + slot && !c.hungryNote) { c.hungryNote = 1; const r = liveR(); if (r && contactOf(r)) phoneNotify(r, 'There is no food in the fridge! Can you buy groceries? 🛒'); } }
   const front = (s, d) => s ? new V3(s.x + Math.sin(s.rot) * d, 0, s.z + Math.cos(s.rot) * d) : new V3(b.x, 0, b.z), bedP = sp.bed ? new V3(sp.bed.x + Math.sin(sp.bed.rot) * 0.1, 0, sp.bed.z + Math.cos(sp.bed.rot) * 0.1) : new V3(b.x, 0, b.z);
   let moving = false, lie = 0, sit = false;
   const go = (tg, yawTo) => { if (!moveToward(c, tg, 1.9, dt)) { moving = true; c.yaw = Math.atan2(tg.x - c.pos.x, tg.z - c.pos.z); return false; } if (yawTo !== undefined) c.yaw = yawTo; return true; };
+  if (c.act === 'welcome') { c.sit = false; c.lieA = 0; const d = Math.hypot(P.pos.x - c.pos.x, P.pos.z - c.pos.z); if (d > 1.15 && (c.wt || 0) < 6) { c.wt = (c.wt || 0) + dt; moveToward(c, new V3(P.pos.x, 0, P.pos.z), 2.8, dt); c.yaw = Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z); animWalk(c, 4, dt, 0.8); c.stand = false; } else { c.wt = (c.wt || 0) + dt; c.yaw = Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z); animStand(c); c.aL.rotation.x = c.aR.rotation.x = -1.5; if (!c.hugged) { c.hugged = 1; welcomeEffects(c); c.hugT = 0; } c.hugT += dt; if (c.hugT > 1.6) { c.act = 'idle'; c.hugged = 0; c.wt = 0; c.actT = 0; } } return; }
   if (c.act === 'sleep') { if (go(bedP, sp.bed ? sp.bed.rot + Math.PI / 2 : 0)) lie = 1; }
   else if (c.act === 'cook') { const st = front(sp.stove, 0.95); if (go(st, sp.stove ? sp.stove.rot + Math.PI : 0)) { c.cookP = (c.cookP || 0) + dt; c.aR.rotation.x = -1.1 + Math.sin(c.t * 9) * 0.35; c.aL.rotation.x = -0.9; if (c.cookP >= HLIFE.cookT) { FAM.pantry--; FAM.plate = 1; FAM.mealDone = FAM.days + slot; famSave(); const r = liveR(); if (r && contactOf(r)) phoneNotify(r, pick(['The meal is ready! Come eat 🍲', 'Dinner is on the table, love! 🍽', 'Come and eat before it gets cold!'])); if (dist2(c.pos, P.pos) < 400) msg('🍲 ' + liveName() + ' made a meal. Eat it at the dining table (E)', 4000); c.act = 'serve'; c.actT = 2; } } }
   else if (c.act === 'serve') { if (go(new V3(b.x + 1.1, 0, b.z - 1.0), Math.PI)) { c.aR.rotation.x = 0; c.aL.rotation.x = 0; } }
   else if (c.act === 'clean') { const w = c.wp && c.wp[c.wi % 4]; if (w && go(w)) { c.wi++; } c.aR.rotation.x = -0.9 + Math.sin(c.t * 7) * 0.5; c.aL.rotation.x = -0.7; }
-  else if (c.act === 'tv') { const sf = sp.sofa ? new V3(sp.sofa.x - Math.sin(sp.sofa.rot) * 0.0, 0, sp.sofa.z) : new V3(b.x, 0, b.z); if (go(sf, sp.sofa ? sp.sofa.rot : 0)) sit = true; }
+  else if (c.act === 'tv' || c.act === 'tvjoin') { const sf = sp.sofa ? new V3(sp.sofa.x + Math.cos(sp.sofa.rot) * 0.55, 0, sp.sofa.z - Math.sin(sp.sofa.rot) * 0.55) : new V3(b.x, 0, b.z); if (go(sf, sp.sofa ? sp.sofa.rot : 0)) sit = true; }
   else { if (go(front(sp.fridge, 1.6), sp.fridge ? sp.fridge.rot + Math.PI : 0)) { /* standing */ } }
   c.lieA += (lie - (c.lieA || 0)) * Math.min(1, dt * 3); c.sit = sit; c.stand = !moving;
   if (moving) animWalk(c, 3.4, dt, 0.7); else if (c.act !== 'cook' && c.act !== 'clean') animStand(c);
@@ -5495,6 +5500,7 @@ function homeLifeTick(dt) {
   if (b.int) {
     if (FAM.liveIn != null && !b.int.wife) homeWifeMake(b);
     else if (FAM.liveIn == null && b.int.wife) { removeCitizen(b.int.wife); b.int.wife = null; }
+    { const m = Math.min(b.w, b.d) / 2 - 0.4, ins = Math.abs(P.pos.x - b.x) < m && Math.abs(P.pos.z - b.z) < m, w = b.int.wife; if (ins && !HLIFE.inside && w && FAM.liveIn != null && !(typeof SOFA !== 'undefined' && SOFA.on)) { if (w.act === 'sleep') msg('😴 ' + liveName() + ' is asleep. Do not wake her.', 2200); else if (clock - (HLIFE.welcomeT || -999) > 90) { HLIFE.welcomeT = clock; w.act = 'welcome'; w.wt = 0; w.hugged = 0; } } HLIFE.inside = ins; }
     if (b.int.plateM) b.int.plateM.visible = !!FAM.plate;
   }
 }
@@ -5561,6 +5567,57 @@ function bankVaultTick(dt) {
     if (V.open) { V.ang = Math.min(1.7, V.ang + dt * 1.2); V.dg.rotation.y = -V.ang; } else { V.dg.rotation.y = 0; V.ang = 0; }
   } else if (BK.drill) { BK.drill = null; bkHud.style.display = 'none'; }
   if (!BK.drill && bkHud.style.display !== 'none' && BK.t > 0) bkHud.style.display = 'none';
+}
+
+// ---------- COUCH + TV (sit down with her, change channels) and the "welcome home" hug ----------
+const SOFA = { on: null, t: 0, said: 0, lastAff: 0 };
+const TV = { cv: null, ctx: null, mat: null, tex: null, ch: 0, t: 0, acc: 0, noise: 0, dark: null };
+const CHANNELS = ['📰 NEWS', '🎨 CARTOONS', '⚽ FOOTBALL', '🎬 MOVIE', '🍳 COOKING'];
+function tvEnsure() { if (TV.cv) return !!TV.ctx; TV.cv = document.createElement('canvas'); TV.cv.width = 128; TV.cv.height = 72; TV.ctx = TV.cv.getContext && TV.cv.getContext('2d'); if (!TV.ctx) return false; TV.tex = new THREE.CanvasTexture(TV.cv); TV.mat = new THREE.MeshBasicMaterial({ map: TV.tex }); return true; }
+function tvScreen(b) { const s = b && b.spots && b.spots.tv && b.spots.tv.g; return s && s.userData && s.userData.screen; }
+function tvDraw(dt) {
+  const c = TV.ctx; if (!c) return; TV.t += dt; const t = TV.t, W = 128, H = 72, k = TV.ch, R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); }, C = (x, y, r, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 6.283); c.fill(); };
+  if (TV.noise > 0) { TV.noise -= dt; for (let i = 0; i < 60; i++) R(Math.random() * W, Math.random() * H, 10, 4, Math.random() < 0.5 ? '#ddd' : '#333'); }
+  else if (k === 0) { R(0, 0, W, H, '#143a6b'); R(0, 0, W, 6, '#0d2749'); C(64, 22, 8, '#f1c9a0'); R(52, 30, 24, 20, '#222'); R(30, 50, 68, 8, '#6b4b2a'); R(0, 61, W, 11, '#c0392b'); c.fillStyle = '#fff'; c.font = '8px sans-serif'; c.fillText('BREAKING: LOCAL HERO STOCKS UP ON GROCERIES · WIFE COOKS DINNER · FOOTBALL TONIGHT ·', W - (t * 28) % 420, 69); }
+  else if (k === 1) { R(0, 0, W, H, '#ffd54f'); R(0, 56, W, 16, '#43a047'); C(64 + Math.sin(t * 2) * 40, 44 - Math.abs(Math.sin(t * 3)) * 26, 8, '#e53935'); R(20 + Math.sin(t * 1.3) * 6, 40, 14, 16, '#1e88e5'); C(98, 22 + Math.sin(t * 2) * 3, 10, '#fff'); C(95, 20, 2, '#000'); C(101, 20, 2, '#000'); }
+  else if (k === 2) { R(0, 0, W, H, '#2e7d32'); c.strokeStyle = '#fff'; c.lineWidth = 1; c.strokeRect(6, 8, W - 12, H - 16); c.beginPath(); c.moveTo(64, 8); c.lineTo(64, H - 8); c.stroke(); for (let i = 0; i < 8; i++) C(64 + Math.sin(t * 1.1 + i * 1.7) * (20 + i * 4), 36 + Math.cos(t * 0.9 + i * 2.3) * 18, 3, i < 4 ? '#e53935' : '#1e88e5'); C(64 + Math.sin(t * 2.1) * 34, 36 + Math.cos(t * 1.7) * 16, 2, '#fff'); R(4, 1, 38, 8, '#000a'); c.fillStyle = '#fff'; c.font = '7px sans-serif'; c.fillText('RED 2 - 1 BLUE', 6, 8); }
+  else if (k === 3) { R(0, 0, W, H, '#0b0b12'); C(96, 20, 9, '#e8e4c8'); R(0, 52, W, 20, '#1a1a2a'); R(40 + (t * 20) % 60 - 20, 36, 6, 16, '#000'); C(43 + (t * 20) % 60 - 20, 33, 4, '#000'); R(0, 0, W, 8, '#000'); R(0, 64, W, 8, '#000'); c.fillStyle = '#fff'; c.font = '7px sans-serif'; c.fillText(Math.floor(t / 4) % 2 ? '"Run! Do not look back!"' : '"I will always find you."', 22, 61); }
+  else { R(0, 0, W, H, '#f5e6c8'); R(40, 40, 48, 22, '#555'); R(36, 36, 56, 6, '#777'); for (let i = 0; i < 4; i++) C(52 + i * 8, 30 - ((t * 14 + i * 9) % 22), 4 + i % 2, 'rgba(255,255,255,.7)'); R(56, 6, 16, 8, '#fff'); C(64, 6, 8, '#fff'); c.fillStyle = '#333'; c.font = '8px sans-serif'; c.fillText('COOK WITH ME', 34, 68); }
+  c.fillStyle = '#000a'; c.fillRect(0, 0, 54, 9); c.fillStyle = '#fff'; c.font = '7px sans-serif'; c.fillText('CH ' + (k + 1) + ' ' + CHANNELS[k].slice(3), 2, 7);
+  TV.tex.needsUpdate = true;
+}
+function tvChannel(d) { TV.ch = (TV.ch + d + CHANNELS.length) % CHANNELS.length; TV.noise = 0.25; TV.t = 0; }
+function sofaSit(b) {
+  if (SOFA.on) return; const sp = b && b.spots && b.spots.sofa; if (!sp) { msg('The sofa is not ready yet', 1500); return; }
+  const rx = Math.cos(sp.rot), rz = -Math.sin(sp.rot); SOFA.on = { b, sp, yaw0: sp.rot + Math.PI }; SOFA.t = 0; SOFA.said = 0; P.pos.set(sp.x - rx * 0.55, 0, sp.z - rz * 0.55); P.vel.set(0, 0, 0); P.yaw = SOFA.on.yaw0; P.pitch = 0; for (const k in keys) keys[k] = false;
+  msg('🛋 You sit down · ◀ ▶ change channel · E or move to stand up', 4200); sfx('click');
+}
+function sofaStand() { const s = SOFA.on; if (!s) return; SOFA.on = null; const sp = s.sp, rx = Math.cos(sp.rot), rz = -Math.sin(sp.rot); P.pos.set(sp.x - rx * 1.9, 0, sp.z - rz * 1.9); P.vel.set(0, 0, 0); P.yaw = sp.rot + Math.PI; cam.position.set(P.pos.x, 1.55, P.pos.z); }
+function sofaStep(dt) {
+  const s = SOFA.on; if (!s) return; if (keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || keys.Space || Math.hypot(joy.x, joy.y) > 0.4) { sofaStand(); return; }
+  const sp = s.sp, rx = Math.cos(sp.rot), rz = -Math.sin(sp.rot); P.pos.set(sp.x - rx * 0.55, 0, sp.z - rz * 0.55); P.vel.set(0, 0, 0); P.ground = true;
+  let d = ((P.yaw - s.yaw0 + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; d = Math.max(-1.15, Math.min(1.15, d)); P.yaw = s.yaw0 + d; P.pitch = Math.max(-0.6, Math.min(0.45, P.pitch));
+  cam.position.set(P.pos.x, 1.12, P.pos.z); cam.rotation.set(P.pitch, P.yaw, 0);
+}
+function wifeLine() {
+  const w = [], r = FAM.liveIn; if (FAM.plate) w.push('Dinner is ready, come and eat! 🍲'); if (HUN.v < 35) w.push(FAM.pantry > 0 ? 'You look hungry. There is food in the fridge.' : 'You look hungry, but we have no food. Can you buy groceries? 🛒');
+  if (FAM.clean < 45) w.push('The house is a mess today... I am about to clean.'); if (FAM.homeLvl > 0) w.push('Do you like the ' + DECOR[FAM.homeLvl - 1][0].replace(/^a /, '') + ' I bought? 🛋️'); if (SOFA.on) w.push('This is nice. Just us and the TV. 💕');
+  else w.push('Want to sit on the sofa and watch TV with me? 📺'); if ((FAM.aff[r] || 0) >= 90) w.push('I love coming home to you.'); return w.length ? pick(w) : null;
+}
+function welcomeEffects(c) {
+  const hr = dayT * 24; let line = FAM.plate ? 'Welcome home, love! Dinner is ready 🍲' : hr >= 18 || hr < 5 ? pick(['Welcome home, love! 💕 Long day?', 'You are home! I missed you. 🤗']) : pick(['Welcome home! 🤗', 'There you are! I missed you.', 'Hi love, welcome back! 💕']);
+  citizenSay(c, line); if (FAM.hug !== FAM.days) { FAM.hug = FAM.days; P.hp = Math.min(maxHp(), P.hp + 30); hud(); msg('🤗 ' + liveName() + ' hugged you: +30 HP', 2600); } else msg('🤗 Welcome home!', 1600);
+  if (FAM.liveIn != null) { FAM.aff[FAM.liveIn] = Math.min(100, (FAM.aff[FAM.liveIn] || 0) + 1); famSave(); } sfx('click');
+}
+let couchUI = null;
+function couchTick(dt) {
+  const b = myHomeB(); if (!b) return;
+  if (!couchUI) { couchUI = document.createElement('div'); couchUI.style.cssText = 'position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:46;display:none;gap:8px;align-items:center;padding:8px 12px;border-radius:14px;background:rgba(0,0,0,.7);color:#fff;font:700 13px system-ui,sans-serif;pointer-events:auto'; const mk = (t, f) => { const x = document.createElement('button'); x.textContent = t; x.style.cssText = 'background:#1d2b3a;color:#fff;border:1px solid #4a6b8a;border-radius:8px;padding:6px 10px;font:700 13px system-ui;cursor:pointer'; x.addEventListener('click', e => { e.stopPropagation(); f(); }); return x; }; couchUI._lab = document.createElement('span'); couchUI.append(mk('◀', () => tvChannel(-1)), couchUI._lab, mk('▶', () => tvChannel(1)), mk('🛋 Stand up', sofaStand)); document.body.appendChild(couchUI); }
+  const w = b.int && b.int.wife, watching = !!(SOFA.on || (w && (w.act === 'tv' || w.act === 'tvjoin'))), scr = b.int ? tvScreen(b) : null;
+  if (scr) { if (watching && tvEnsure()) { if (scr.material !== TV.mat) { TV.dark = scr.material; scr.material = TV.mat; } TV.acc += dt; if (TV.acc > 0.12) { tvDraw(TV.acc); TV.acc = 0; } } else if (TV.dark && scr.material === TV.mat) scr.material = TV.dark; }
+  couchUI.style.display = SOFA.on ? 'flex' : 'none'; if (SOFA.on) { couchUI._lab.textContent = '📺 ' + CHANNELS[TV.ch]; SOFA.t += dt;
+    const ww = b.int && b.int.wife; if (ww && ww.act === 'tvjoin' && dist2(ww.pos, P.pos) < 2.5) { if (!SOFA.said) { SOFA.said = 1; citizenSay(ww, pick(['Mind if I join you? 💕', 'Scoot over, I want to watch too!'])); } SOFA.lastAff += dt; if (SOFA.lastAff >= 15) { SOFA.lastAff = 0; if (FAM.liveIn != null) { FAM.aff[FAM.liveIn] = Math.min(100, (FAM.aff[FAM.liveIn] || 0) + 1); famSave(); } P.hp = Math.min(maxHp(), P.hp + 4); hud(); if (!SOFA.qt) { SOFA.qt = 1; msg('💕 Quality time with ' + liveName() + ' (affection up, you relax)', 3500); } } }
+    else if (SOFA.t > 4 && !SOFA.said && FAM.liveIn != null && b.int && b.int.wife && b.int.wife.act !== 'sleep') { /* she will join shortly */ } }
 }
 
 // ---------- Area 51 extras: hack the gate / loot a guard's pass, UFO plasma cannon + tractor-beam abductions, containment breaches ----------
@@ -7348,7 +7405,7 @@ ren.setAnimationLoop(now => {
   miniT -= dt; if (miniT <= 0) { miniT = 0.066; if (!PL.on) drawMini(); }
   if (inCar) driveCar(dt); else if (enter) updateEnter(dt); else playerStep(dt);
   ridersTick(); speedoTick();
-  updatePlayerModel(dt); if (typeof spaceTick === 'function') spaceTick(dt); carHeatTick(dt); carLidTick(dt); if (typeof hungerTick === 'function') hungerTick(dt); if (typeof homeLifeTick === 'function') homeLifeTick(dt); if (!inCar) engHudHide();
+  updatePlayerModel(dt); if (typeof spaceTick === 'function') spaceTick(dt); carHeatTick(dt); carLidTick(dt); if (typeof hungerTick === 'function') hungerTick(dt); if (typeof homeLifeTick === 'function') homeLifeTick(dt); if (typeof couchTick === 'function') couchTick(dt); if (!inCar) engHudHide();
   if (held && mode === 'fight' && !inCar && !A51.fly) shoot();
   for (let i = enemies.length - 1; i >= 0; i--) { if (!enemies[i]) continue; if (enemies[i].dead) enemies.splice(i, 1); else enemyStep(enemies[i], dt); }
   spawnT -= dt; if (!PL.on && spawnT <= 0 && enemies.length < (inSlum(P.pos.x, P.pos.z) ? 18 : 10)) { spawnEnemy(); spawnT = 3; }
