@@ -3897,7 +3897,7 @@ function maybeGiveNumber(r, c) {
   return true;
 }
 function resStatus(r) {
-  if (r.vis) return { cmd: 'doing what you asked', go: 'on my way to you', toDoor: 'outside your place', wait: 'outside your place', back: 'heading back home' }[r.vis.st];
+  if (r.vis) return { cmd: 'doing what you asked', pickup: 'waiting for you to pick me up', riding: 'in the car with you', go: 'on my way to you', toDoor: 'outside your place', wait: 'outside your place', back: 'heading back home' }[r.vis.st];
   return { home: 'at home', work: 'at work at ' + r.workName, toWork: 'on the road to work', toHome: 'on my way home' }[r.st] || 'around';
 }
 function nearestBld(p, except) { let best = null, bd = 1e9; for (const b of buildings) { if (b === except) continue; const d = Math.hypot(b.x - p.x, b.z - p.z); if (d < bd) { bd = d; best = b; } } return best; }
@@ -3935,6 +3935,7 @@ function updateVisit(r, dt) {
   const v = r.vis;
   if (r.c && (r.c.dead || r.c.fleeT > 0 || r.c.downT > 0) && v.st === 'cmd') { r.vis = null; return; }
   if (v.st === 'cmd') return brainMove(r, dt);
+  if (v.st === 'pickup' || v.st === 'riding') return brPickup(r, dt);
   if (r.car && (r.car === inCar || r.car.dead || r.car.stolen)) { r.car = null; r.vis = null; r.out = 40; return; }
   if (r.c && r.c.dead) { r.c = null; r.vis = null; r.out = 60; return; }
   if (r.c && (r.c.fleeT > 0 || r.c.downT > 0)) { r.vis = null; return; }
@@ -4102,6 +4103,8 @@ function brainTry(r, text, face) {
     const from = nearestBld(brPos(r)); unmatRes(r); r.vis = { st: 'back', el: 0, rt: buildRoute(from, r.hb), dst: from, retries: 0, wait: 0 }; m.task = null;
     return reply('Okay, heading home.');
   }
+  if (/\b(are (you|u) coming|(you|u) (are not|aren't|arent|r not) coming|where (are|r) (you|u)|how far)\b/.test(t) && brWhere(r)) return reply(brWhere(r));
+  if (/\b(come|go|get) (to|over|and see|see|visit)\b|\bcome here\b|\bcome now\b|\bvisit me\b/.test(t) && !/\b(with me|walk|tree)\b/.test(t)) return brComeOver(r, reply, /\b(place|house|home)\b/.test(t));
   let task = null, yes = '';
   const buy = t.match(/\bbuy (?:me )?(?:a |an |some |the )?([a-z ]+?) $/);
   if (buy) {
@@ -4111,9 +4114,6 @@ function brainTry(r, text, face) {
   } else if (/\btree\b/.test(t) && /\b(wait|go|stand|meet|be)\b/.test(t)) {
     const n = nearestNode(P.pos, 'wood'); if (!n) return reply("I don't see a tree.");
     task = { kind: 'go', x: n.pos.x + 1.5, z: n.pos.z, place: 'the tree' }; yes = "Okay, I'll wait by that tree.";
-  } else if (/\b(my (place|house|home)|our (place|house|home))\b/.test(t)) {
-    const b = myHomeB(); if (!b) return reply("I don't know where you live.");
-    task = { kind: 'go', x: b.x, z: b.z + 6, place: 'your place' }; yes = "Alright, I'll go to your place and wait.";
   } else if (/\b(follow me|go for a walk|take a walk|walk with me|come with me|let's go|lets go)\b/.test(t)) {
     task = { kind: 'follow' }; yes = /walk/.test(t) ? 'A walk sounds nice. Lead the way!' : 'Right behind you.';
   } else if (/\b(wait here|stay here|wait for me|stay there|wait there)\b/.test(t)) {
@@ -4174,6 +4174,41 @@ function brainTalk(r, t) {
   if (has(/^ (yes|yeah|yep|no|nope|me too|ok|okay|sure) $/)) return say(m.topic, m.topic === 'feel' ? "I'm here if you want to talk." : 'I see. Tell me more.');
   if (m.topic === 'feel') return say('feel', "That sounds hard. I'm listening.");
   return say('unknown', has(/^ (what|who|where|when|how|do|does|can|is|are) /) ? "I don't know the answer to that one." : "I'm not sure I understand. Can you say it another way?");
+}
+// ---------- coming over: real travel by road, progress on request, and a night-time pick-up ----------
+const brHome = () => myHomeB() || nearestBld(P.pos);
+const brFar = p => Math.max(1, Math.round(Math.hypot(p.x - P.pos.x, p.z - P.pos.z)));
+function brWhere(r) {
+  const v = r.vis; if (!v) return null;
+  if (v.st === 'go') return "I'm coming. About " + brFar(brPos(r)) + 'm from you, ' + (v.rt.mode === 'car' ? 'driving.' : 'walking.');
+  if (v.st === 'wait') return "I'm here, about " + brFar(v.pos) + 'm from you.';
+  if (v.st === 'pickup') return "I'm waiting outside my house, " + brFar(v.pos) + 'm from you. Follow the pink dot.';
+  if (v.st === 'riding') return "I'm in the car with you!";
+  return null;
+}
+function brComeOver(r, reply, home) {
+  const v = r.vis;
+  if (v && v.st === 'go') return reply("I'm already coming! " + brFar(brPos(r)) + 'm to go.');
+  if (v && (v.st === 'wait' || v.st === 'pickup' || v.st === 'riding')) return reply(brWhere(r));
+  if (dayLight < 0.25) {
+    unmatRes(r); const d = doorPt(r.hb); r.vis = { st: 'pickup', pos: new V3(d.x, 0, d.z), h: 0 };
+    return reply("It's dark and I'm scared to walk. Can you pick me up? Drive to my house, follow the pink dot.");
+  }
+  const from = v || r.c ? nearestBld(brPos(r)) : r.st === 'work' ? r.wb : r.hb, dst = home ? brHome() : nearestBld(P.pos, from);
+  if (!from || !dst) return reply("Sorry, I can't find the way.");
+  const rt = buildRoute(from, dst); if (rt.T > 240) return reply("That's too far for me. Can you pick me up later?");
+  unmatRes(r); r.vis = { st: 'go', el: 0, rt, dst, retries: home ? 2 : 0, wait: 0 }; brMem(r).task = null; brMem(r).asked = 'come to your place';
+  return reply("I'm coming now! About " + Math.max(10, Math.round(rt.T / 10) * 10) + ' seconds by ' + (rt.mode === 'car' ? 'car.' : 'foot.'));
+}
+function brPickup(r, dt, car = inCar) {
+  const v = r.vis;
+  if (v.st === 'pickup') {
+    visPlace(r, { x: v.pos.x, z: v.pos.z, h: Math.atan2(P.pos.x - v.pos.x, P.pos.z - v.pos.z), m: 'walk' }, dt, true);
+    if (car && Math.hypot(car.pos.x - v.pos.x, car.pos.z - v.pos.z) < 14 && Math.abs(car.speed) < 2) { unmatRes(r); v.st = 'riding'; phoneNotify(r, "Thanks for coming! I'm in. Let's go to your place."); }
+    return;
+  }
+  const b = brHome(); v.pos.set(P.pos.x, 0, P.pos.z);
+  if (b && Math.hypot(b.x - P.pos.x, b.z - P.pos.z) < 30 && (!car || Math.abs(car.speed) < 1)) { v.st = 'wait'; v.wait = 100; v.pos.x += 3; v.h = 0; phoneNotify(r, "We're home. Thanks for the ride!"); }
 }
 
 // ---- police stations: patrol cars roll out, officers arrest thugs and take them to the station ----
@@ -7043,6 +7078,7 @@ function drawMini() {
   for (const c of citizens) if (!c.hidden) dot(c.pos.x, c.pos.z, '#e8e8e8', 3, false);
   for (const r of net.remotes.values()) dot(r.pos.x, r.pos.z, '#00e5ff', 6, true);
   mapMiniIcons(dot);
+  for (const r of residents) if (r.vis && r.vis.st !== 'riding' && r.vis.st !== 'back') { const p = brPos(r); dot(p.x, p.z, '#ff4fc3', 7, true); }
   for (const cr of cars) { const [sx, sy, inside] = toS(cr.pos.x, cr.pos.z); if (inside) { mg.fillStyle = '#fff'; mg.fillRect(sx - 4, sy - 4, 8, 8); } }
   for (const n of npcs) { const [sx, sy] = toS(n.pos.x, n.pos.z, true); mg.fillStyle = '#' + n.col.toString(16).padStart(6, '0'); mg.beginPath(); mg.arc(sx, sy, 8, 0, 6.2832); mg.fill(); mg.strokeStyle = '#fff'; mg.lineWidth = 2; mg.stroke(); mg.fillStyle = '#fff'; mg.font = 'bold 12px sans-serif'; mg.textAlign = 'center'; mg.fillText(n.name[0], sx, sy + 4); }
   mg.fillStyle = '#fff'; mg.beginPath(); mg.moveTo(c, c - 12); mg.lineTo(c - 8, c + 9); mg.lineTo(c + 8, c + 9); mg.closePath(); mg.fill();

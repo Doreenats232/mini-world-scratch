@@ -51,7 +51,7 @@ function maybeGiveNumber(r, c) {
   return true;
 }
 function resStatus(r) {
-  if (r.vis) return { cmd: 'doing what you asked', go: 'on my way to you', toDoor: 'outside your place', wait: 'outside your place', back: 'heading back home' }[r.vis.st];
+  if (r.vis) return { cmd: 'doing what you asked', pickup: 'waiting for you to pick me up', riding: 'in the car with you', go: 'on my way to you', toDoor: 'outside your place', wait: 'outside your place', back: 'heading back home' }[r.vis.st];
   return { home: 'at home', work: 'at work at ' + r.workName, toWork: 'on the road to work', toHome: 'on my way home' }[r.st] || 'around';
 }
 function nearestBld(p, except) { let best = null, bd = 1e9; for (const b of buildings) { if (b === except) continue; const d = Math.hypot(b.x - p.x, b.z - p.z); if (d < bd) { bd = d; best = b; } } return best; }
@@ -89,6 +89,7 @@ function updateVisit(r, dt) {
   const v = r.vis;
   if (r.c && (r.c.dead || r.c.fleeT > 0 || r.c.downT > 0) && v.st === 'cmd') { r.vis = null; return; }
   if (v.st === 'cmd') return brainMove(r, dt);
+  if (v.st === 'pickup' || v.st === 'riding') return brPickup(r, dt);
   if (r.car && (r.car === inCar || r.car.dead || r.car.stolen)) { r.car = null; r.vis = null; r.out = 40; return; }
   if (r.c && r.c.dead) { r.c = null; r.vis = null; r.out = 60; return; }
   if (r.c && (r.c.fleeT > 0 || r.c.downT > 0)) { r.vis = null; return; }
