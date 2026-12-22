@@ -51,7 +51,7 @@ function maybeGiveNumber(r, c) {
   return true;
 }
 function resStatus(r) {
-  if (r.vis) return { cmd: 'doing what you asked', pickup: 'waiting for you to pick me up', riding: 'in the car with you', go: 'on my way to you', toDoor: 'outside your place', wait: 'outside your place', back: 'heading back home' }[r.vis.st];
+  if (r.vis) return { taxi: 'in a taxi', hang: 'standing where we met', cmd: 'doing what you asked', pickup: 'waiting for you to pick me up', riding: 'in the car with you', go: 'on my way to you', toDoor: 'outside your place', wait: 'outside your place', back: 'heading back home' }[r.vis.st];
   return { home: 'at home', work: 'at work at ' + r.workName, toWork: 'on the road to work', toHome: 'on my way home' }[r.st] || 'around';
 }
 function nearestBld(p, except) { let best = null, bd = 1e9; for (const b of buildings) { if (b === except) continue; const d = Math.hypot(b.x - p.x, b.z - p.z); if (d < bd) { bd = d; best = b; } } return best; }
@@ -87,6 +87,9 @@ function visPlace(r, w, dt, stand) {
 }
 function updateVisit(r, dt) {
   const v = r.vis;
+  if (r.c && r.c.dead && dist2(r.c.pos, P.pos) > 100) r.c = null; // only out of sight, the trip goes on
+  if (v.st === 'taxi') return;
+  if (v.st === 'hang') { v.t -= dt; if (v.t <= 0) r.vis = null; else visPlace(r, { x: v.pos.x, z: v.pos.z, h: v.h, m: 'walk' }, dt, true); return; }
   if (r.c && r.c.indoor) unmatRes(r); // they get up and leave the house
   if (r.c && (r.c.dead || r.c.fleeT > 0 || r.c.downT > 0) && v.st === 'cmd') { r.vis = null; return; }
   if (v.st === 'cmd') return brainMove(r, dt);
@@ -147,16 +150,17 @@ function renderPhone() {
   e.innerHTML = ''; const mk = (tag, cls, html) => { const d = document.createElement(tag); if (cls) d.className = cls; if (html !== undefined) d.innerHTML = html; return d; };
   const fr = mk('div', 'pp-frame'), sc = mk('div', 'pp-screen'); fr.appendChild(sc); e.appendChild(fr);
   sc.appendChild(mk('div', 'pp-status', '<span>' + ppTime() + '</span><span>▂▄▆ 5G 🔋</span>'));
-  const titles = { home: '', contacts: 'Contacts', contact: 'Contact', msgs: 'Messages', thread: PP.c ? ppEsc(PP.c.r.name) : '', calls: 'Calls', call: '', family: 'Family' }, head = mk('div', 'pp-head');
+  const titles = { home: '', taxi: 'Taxi', contacts: 'Contacts', contact: 'Contact', msgs: 'Messages', thread: PP.c ? ppEsc(PP.c.r.name) : '', calls: 'Calls', call: '', family: 'Family' }, head = mk('div', 'pp-head');
   if (PP.scr !== 'home') { const bk = mk('button', 'bk', '◀'); bk.onclick = ppBack; head.appendChild(bk); } head.appendChild(mk('span', '', titles[PP.scr] || (PP.scr === 'home' ? ppTime().length ? 'Phone' : '' : '')));
   if (PP.scr === 'thread' && PP.c) { const cb = mk('button', 'bk', '📞'); cb.style.marginLeft = 'auto'; cb.onclick = () => ppStartCall(PP.c); head.appendChild(cb); }
   sc.appendChild(head); const body = mk('div', 'pp-body'); sc.appendChild(body); const go = (s, c) => { PP.scr = s; if (c !== undefined) PP.c = c; renderPhone(); };
   const rowOf = (c, sub, onclick, dot) => { const r = mk('div', 'pp-row', ppAv(c.r) + '<div><div class="pp-name">' + ppEsc(c.r.name) + '</div><div class="pp-sub">' + sub + '</div></div>' + (dot ? '<div class="pp-dot">' + dot + '</div>' : '')); r.onclick = onclick; return r; };
   const byName = [...contacts].sort((a, b) => a.r.name.localeCompare(b.r.name)), empty = () => mk('p', '', '<div style="opacity:.75;padding:18px 8px;line-height:1.5">No contacts yet.<br>Walk up to someone and press <b>Y</b> to ask for their number.</div>');
   if (PP.scr === 'home') {
-    const g = mk('div', 'pp-grid'), apps = [['Contacts', '👤', '#2ea44f', 'contacts', 0], ['Messages', '💬', '#2e86de', 'msgs', ppUnread()], ['Calls', '📞', '#e0443e', 'calls', 0], ['Family', '❤️', '#c2185b', 'family', 0], ['Home', '🏠', '#27ae60', 'home', 0], ['Map', '🗺️', '#f39c12', 'map', 0]];
+    const g = mk('div', 'pp-grid'), apps = [['Taxi', '🚕', '#d4a017', 'taxi', 0], ['Contacts', '👤', '#2ea44f', 'contacts', 0], ['Messages', '💬', '#2e86de', 'msgs', ppUnread()], ['Calls', '📞', '#e0443e', 'calls', 0], ['Family', '❤️', '#c2185b', 'family', 0], ['Home', '🏠', '#27ae60', 'home', 0], ['Map', '🗺️', '#f39c12', 'map', 0]];
     for (const [n, ic, col, s, b] of apps) { const a = mk('div', 'pp-app', '<div class="pp-ico" style="background:' + col + '">' + ic + '</div>' + n + (b ? '<div class="pp-badge">' + b + '</div>' : '')); a.onclick = () => { if (s === 'map') { closePhone(); if (typeof openMap === 'function') openMap(); } else if (s === 'home') { closePhone(); goHome(); } else go(s, null); }; g.appendChild(a); }
     body.appendChild(g); body.appendChild(mk('div', 'pp-sub', '<div style="text-align:center;opacity:.6;padding:6px">' + contacts.length + ' contact' + (contacts.length === 1 ? '' : 's') + ' · scroll or use ↑ ↓</div>'));
+  } else if (PP.scr === 'taxi') { taxiApp(body, mk);
   } else if (PP.scr === 'contacts') {
     if (!byName.length) body.appendChild(empty()); for (const c of byName) body.appendChild(rowOf(c, ppEsc(c.r.label) + ' · ' + resNumber(c.r), () => go('contact', c)));
   } else if (PP.scr === 'contact' && PP.c && contacts.includes(PP.c)) {

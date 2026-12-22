@@ -49,9 +49,9 @@ const wedBtn = document.createElement('button'), resetBtn = document.createEleme
 const pillCss = 'position:fixed;left:14px;z-index:50;display:none;padding:8px 12px;border:0;border-radius:16px;color:#fff;font:700 12px system-ui,sans-serif;';
 wedBtn.style.cssText = pillCss + 'top:204px;background:#c2185b'; resetBtn.style.cssText = pillCss + 'top:244px;background:#444';
 resetBtn.textContent = '↩ Reset test marriage'; resetBtn.onclick = adminFamReset; document.body.append(wedBtn, resetBtn);
-let wedTarget = null; wedBtn.onclick = () => { adminWed(wedTarget); };
+let wedTarget = null; wedBtn.onclick = () => { const r = wedTarget && askResident(wedTarget); if (r && canAdminWed(r)) { linkPerson(wedTarget, r); adminWed(r); } };
 setInterval(() => {
-  const c = ADMIN.on && !inCar && !phoneOpen ? nearestCitizen() : null; wedTarget = c && canAdminWed(c.res) ? c.res : null;
-  wedBtn.style.display = wedTarget ? 'block' : 'none'; if (wedTarget) wedBtn.textContent = '⚡ Make ' + wedTarget.name + ' my wife';
+  const c = ADMIN.on && !inCar && !phoneOpen ? nearestCitizen() : null; const who = c && (c.res || c._askRes || c); wedTarget = c && !['kid', 'guard', 'cop'].includes(c.job) && !c.fam && WOMEN.has(who.name) && !(FAM.spouse && FAM.spouse.id === who.id) ? c : null;
+  wedBtn.style.display = wedTarget ? 'block' : 'none'; if (wedTarget) wedBtn.textContent = '⚡ Make ' + (wedTarget.res || wedTarget._askRes || wedTarget).name + ' my wife';
   let has = false; try { has = localStorage.getItem(TESTKEY) !== null; } catch (e) {} resetBtn.style.display = ADMIN.on && has ? 'block' : 'none';
 }, 300);

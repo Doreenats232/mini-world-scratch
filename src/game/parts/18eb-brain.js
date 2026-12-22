@@ -8,7 +8,7 @@ function brPos(r) {
 }
 function brSay(r, t, face) { if (face && r.c) citizenSay(r.c, t); else phoneNotify(r, t); }
 function brStart(r, task) {
-  const pos = brPos(r); unmatRes(r);
+  const pos = brPos(r); if (!r.c) unmatRes(r);
   r.vis = { st: 'cmd', pos, h: 0, t: 0, task }; brMem(r).task = task;
 }
 function brainTry(r, text, face) {
@@ -30,7 +30,9 @@ function brainTry(r, text, face) {
     const from = nearestBld(brPos(r)); unmatRes(r); r.vis = { st: 'back', el: 0, rt: buildRoute(from, r.hb), dst: from, retries: 0, wait: 0 }; m.task = null;
     return reply('Okay, heading home.');
   }
-  if (/\b(are (you|u) coming|(you|u) (are not|aren't|arent|r not) coming|where (are|r) (you|u)|how far)\b/.test(t) && brWhere(r)) return reply(brWhere(r));
+  brTaxiWord = /\b(taxi|cab|uber)\b/.test(t);
+  if (brTaxiWord && /\b(come|take|board|get|use|send)\b/.test(t)) return brComeOver(r, reply, !/\b(here|where i am)\b/.test(t));
+  if (/\b(are (you|u) coming|(you|u) (are not|aren't|arent|r not) coming|where (are|r) (you|u)|how far)\b/.test(t) && brWhere(r)) { m.topic = 'where'; return reply(brWhere(r)); }
   if (/\b(come|go|get) (to|over|and see|see|visit)\b|\bcome here\b|\bcome now\b|\bvisit me\b/.test(t) && !/\b(with me|walk|tree)\b/.test(t)) return brComeOver(r, reply, /\b(place|house|home)\b/.test(t));
   let task = null, yes = '';
   const buy = t.match(/\bbuy (?:me )?(?:a |an |some |the )?([a-z ]+?) $/);
@@ -59,6 +61,8 @@ function brainMove(r, dt) {
   if (k.kind === 'follow') { x = P.pos.x; z = P.pos.z; near = 2.5; sp = 5; }
   const moving = !navStep(v.nav || (v.nav = {}), v.pos, { x, z }, sp, dt, near); if (moving && v.nav.h !== undefined) v.h = v.nav.h;
   visPlace(r, { x: v.pos.x, z: v.pos.z, h: v.h, m: 'walk' }, dt, !moving);
+  const gapF = Math.hypot(P.pos.x - v.pos.x, P.pos.z - v.pos.z); if (gapF < 15) k.was = true;
+  if (k.kind === 'follow' && k.was && gapF > 60 && taxiBook([r], taxiPlace('here'))) { phoneNotify(r, "You left me! I'm taking a taxi."); return; }
   if (moving) return;
   if (k.kind === 'buy' && !k.got) {
     k.got = true; r.mem.bought[k.item] = true; phoneNotify(r, 'Got the ' + k.item + '. Bringing it to you.'); k.kind = 'follow';
@@ -102,10 +106,12 @@ function brainTalk(r, t) {
   return say('unknown', has(/^ (what|who|where|when|how|do|does|can|is|are) /) ? "I don't know the answer to that one." : "I'm not sure I understand. Can you say it another way?");
 }
 // ---------- coming over: real travel by road, progress on request, and a night-time pick-up ----------
+let brTaxiWord = false;
 const brHome = () => myHomeB() || nearestBld(P.pos);
 const brFar = p => Math.max(1, Math.round(Math.hypot(p.x - P.pos.x, p.z - P.pos.z)));
 function brWhere(r) {
   const v = r.vis; if (!v) return null;
+  if (v.st === 'taxi') { const j = taxiOf(r); return j && j.aboard.includes(r) ? "I'm in the taxi, " + brFar(v.pos) + 'm from you.' : "I'm waiting for the taxi."; }
   if (v.st === 'go') return "I'm coming. About " + brFar(brPos(r)) + 'm from you, ' + (v.rt.mode === 'car' ? 'driving.' : 'walking.');
   if (v.st === 'wait') return "I'm here, about " + brFar(v.pos) + 'm from you.';
   if (v.st === 'pickup') return "I'm waiting outside my house, " + brFar(v.pos) + 'm from you. Follow the pink dot.';
@@ -115,11 +121,14 @@ function brWhere(r) {
 function brComeOver(r, reply, home) {
   const v = r.vis;
   if (v && v.st === 'go') return reply("I'm already coming! " + brFar(brPos(r)) + 'm to go.');
-  if (v && (v.st === 'wait' || v.st === 'pickup' || v.st === 'riding')) return reply(brWhere(r));
-  if (dayLight < 0.25) {
+  if (v && (v.st === 'wait' || v.st === 'pickup' || v.st === 'riding' || v.st === 'taxi')) return reply(brWhere(r));
+  const gap = brFar(brPos(r)), cab = brTaxiWord;
+  if (!cab && gap < 15) { brStart(r, { kind: 'follow' }); return reply("Sure, I'm right behind you."); }
+  if (dayLight < 0.25 && !cab) {
     unmatRes(r); const d = doorPt(r.hb); r.vis = { st: 'pickup', pos: new V3(d.x, 0, d.z), h: 0 };
     return reply("It's dark and I'm scared to walk. Can you pick me up? Drive to my house, follow the pink dot.");
   }
+  if ((cab || gap > 40) && taxiBook([r], taxiPlace(home ? 'home' : 'here'))) return reply("I'm taking a taxi, see you soon!");
   const from = v || r.c ? nearestBld(brPos(r)) : r.st === 'work' ? r.wb : r.hb, dst = home ? brHome() : nearestBld(P.pos, from);
   if (!from || !dst) return reply("Sorry, I can't find the way.");
   const rt = buildRoute(from, dst); if (rt.T > 240) return reply("That's too far for me. Can you pick me up later?");

@@ -1549,6 +1549,7 @@ function armGun(s, fwd, pitch, aiming, kind) {
 // ---------- cars ----------
 const cars = [];
 function mkCar(x, z, h, col, owned = false, type, ai = false) {
+  if (!type && (col === 0xe9c46a || col === 0xf5c518) && Math.random() < 0.85) type = 'taxi';
   const t = type || (typeof pickCarType === 'function' ? pickCarType(x, z) : ['sedan', 'hatch', 'suv', 'sport', 'taxi'][Math.floor(Math.random() * 5)]), M = mkCarModel(t, t === 'taxi' ? 0xf5c518 : col, ai), g = M.g;
   g.position.set(x, 0, z); g.rotation.y = h; scene.add(g);
   const car = { mesh: g, body: M.body, wheels: M.wheels, wr: M.wr, pos: new V3(x, 0, z), h, speed: 0, owned, type: t, col, spin: 0, steerV: 0, ai: ai ? {} : null, hood: M.hood, trunk: M.trunk, doors: M.doors || [], hoodA: 0, trunkA: 0, doorA: 0, doorT: 0, flats: 0, pull: 0, _glb: M._glb || null, _glbH: M._glbH || 0, _lod: 0 }; g.userData.car = car; for (const w of car.wheels) w.pivot.userData.wheelOf = { c: car, w }; initCarDamage(car); cars.push(car); return car;
@@ -3989,7 +3990,7 @@ function maybeGiveNumber(r, c) {
   return true;
 }
 function resStatus(r) {
-  if (r.vis) return { cmd: 'doing what you asked', pickup: 'waiting for you to pick me up', riding: 'in the car with you', go: 'on my way to you', toDoor: 'outside your place', wait: 'outside your place', back: 'heading back home' }[r.vis.st];
+  if (r.vis) return { taxi: 'in a taxi', hang: 'standing where we met', cmd: 'doing what you asked', pickup: 'waiting for you to pick me up', riding: 'in the car with you', go: 'on my way to you', toDoor: 'outside your place', wait: 'outside your place', back: 'heading back home' }[r.vis.st];
   return { home: 'at home', work: 'at work at ' + r.workName, toWork: 'on the road to work', toHome: 'on my way home' }[r.st] || 'around';
 }
 function nearestBld(p, except) { let best = null, bd = 1e9; for (const b of buildings) { if (b === except) continue; const d = Math.hypot(b.x - p.x, b.z - p.z); if (d < bd) { bd = d; best = b; } } return best; }
@@ -4025,6 +4026,9 @@ function visPlace(r, w, dt, stand) {
 }
 function updateVisit(r, dt) {
   const v = r.vis;
+  if (r.c && r.c.dead && dist2(r.c.pos, P.pos) > 100) r.c = null; // only out of sight, the trip goes on
+  if (v.st === 'taxi') return;
+  if (v.st === 'hang') { v.t -= dt; if (v.t <= 0) r.vis = null; else visPlace(r, { x: v.pos.x, z: v.pos.z, h: v.h, m: 'walk' }, dt, true); return; }
   if (r.c && r.c.indoor) unmatRes(r); // they get up and leave the house
   if (r.c && (r.c.dead || r.c.fleeT > 0 || r.c.downT > 0) && v.st === 'cmd') { r.vis = null; return; }
   if (v.st === 'cmd') return brainMove(r, dt);
@@ -4085,16 +4089,17 @@ function renderPhone() {
   e.innerHTML = ''; const mk = (tag, cls, html) => { const d = document.createElement(tag); if (cls) d.className = cls; if (html !== undefined) d.innerHTML = html; return d; };
   const fr = mk('div', 'pp-frame'), sc = mk('div', 'pp-screen'); fr.appendChild(sc); e.appendChild(fr);
   sc.appendChild(mk('div', 'pp-status', '<span>' + ppTime() + '</span><span>▂▄▆ 5G 🔋</span>'));
-  const titles = { home: '', contacts: 'Contacts', contact: 'Contact', msgs: 'Messages', thread: PP.c ? ppEsc(PP.c.r.name) : '', calls: 'Calls', call: '', family: 'Family' }, head = mk('div', 'pp-head');
+  const titles = { home: '', taxi: 'Taxi', contacts: 'Contacts', contact: 'Contact', msgs: 'Messages', thread: PP.c ? ppEsc(PP.c.r.name) : '', calls: 'Calls', call: '', family: 'Family' }, head = mk('div', 'pp-head');
   if (PP.scr !== 'home') { const bk = mk('button', 'bk', '◀'); bk.onclick = ppBack; head.appendChild(bk); } head.appendChild(mk('span', '', titles[PP.scr] || (PP.scr === 'home' ? ppTime().length ? 'Phone' : '' : '')));
   if (PP.scr === 'thread' && PP.c) { const cb = mk('button', 'bk', '📞'); cb.style.marginLeft = 'auto'; cb.onclick = () => ppStartCall(PP.c); head.appendChild(cb); }
   sc.appendChild(head); const body = mk('div', 'pp-body'); sc.appendChild(body); const go = (s, c) => { PP.scr = s; if (c !== undefined) PP.c = c; renderPhone(); };
   const rowOf = (c, sub, onclick, dot) => { const r = mk('div', 'pp-row', ppAv(c.r) + '<div><div class="pp-name">' + ppEsc(c.r.name) + '</div><div class="pp-sub">' + sub + '</div></div>' + (dot ? '<div class="pp-dot">' + dot + '</div>' : '')); r.onclick = onclick; return r; };
   const byName = [...contacts].sort((a, b) => a.r.name.localeCompare(b.r.name)), empty = () => mk('p', '', '<div style="opacity:.75;padding:18px 8px;line-height:1.5">No contacts yet.<br>Walk up to someone and press <b>Y</b> to ask for their number.</div>');
   if (PP.scr === 'home') {
-    const g = mk('div', 'pp-grid'), apps = [['Contacts', '👤', '#2ea44f', 'contacts', 0], ['Messages', '💬', '#2e86de', 'msgs', ppUnread()], ['Calls', '📞', '#e0443e', 'calls', 0], ['Family', '❤️', '#c2185b', 'family', 0], ['Home', '🏠', '#27ae60', 'home', 0], ['Map', '🗺️', '#f39c12', 'map', 0]];
+    const g = mk('div', 'pp-grid'), apps = [['Taxi', '🚕', '#d4a017', 'taxi', 0], ['Contacts', '👤', '#2ea44f', 'contacts', 0], ['Messages', '💬', '#2e86de', 'msgs', ppUnread()], ['Calls', '📞', '#e0443e', 'calls', 0], ['Family', '❤️', '#c2185b', 'family', 0], ['Home', '🏠', '#27ae60', 'home', 0], ['Map', '🗺️', '#f39c12', 'map', 0]];
     for (const [n, ic, col, s, b] of apps) { const a = mk('div', 'pp-app', '<div class="pp-ico" style="background:' + col + '">' + ic + '</div>' + n + (b ? '<div class="pp-badge">' + b + '</div>' : '')); a.onclick = () => { if (s === 'map') { closePhone(); if (typeof openMap === 'function') openMap(); } else if (s === 'home') { closePhone(); goHome(); } else go(s, null); }; g.appendChild(a); }
     body.appendChild(g); body.appendChild(mk('div', 'pp-sub', '<div style="text-align:center;opacity:.6;padding:6px">' + contacts.length + ' contact' + (contacts.length === 1 ? '' : 's') + ' · scroll or use ↑ ↓</div>'));
+  } else if (PP.scr === 'taxi') { taxiApp(body, mk);
   } else if (PP.scr === 'contacts') {
     if (!byName.length) body.appendChild(empty()); for (const c of byName) body.appendChild(rowOf(c, ppEsc(c.r.label) + ' · ' + resNumber(c.r), () => go('contact', c)));
   } else if (PP.scr === 'contact' && PP.c && contacts.includes(PP.c)) {
@@ -4134,7 +4139,7 @@ const ASKUI = { el: null, c: null };
 const askAdmin = () => typeof ADMIN !== 'undefined' && !!ADMIN.on;
 function askResident(c) { // anyone on the street can be asked: a passer-by is matched to one of the town's real residents
   if (c.res) return c.res; if (c._askRes) return c._askRes;
-  const free = residents.filter(x => !x.c && !x.vis && !contactOf(x) && !x._adopted), r = free.length ? pick(free) : null;
+  let free = residents.filter(x => !x.fam && !x.c && !x.vis && !contactOf(x) && !x._adopted); const same = free.filter(x => WOMEN.has(x.name) === WOMEN.has(c.name)); if (same.length) free = same; const r = free.length ? pick(free) : null;
   if (r) { c._askRes = r; r._adopted = c; c.name = r.name; } return r;
 }
 function askNumber(c) {
@@ -4148,7 +4153,7 @@ function askNumber(c) {
   if (!admin && c.askBlock && now < c.askBlock) { citizenSay(c, pick(['Stop bothering me!', 'I said no. Go away.', 'Leave me alone.'])); return; }
   c.faceT = 3; sfx('click'); msg(admin ? '🧑 "Give me your number. Now."' : '🧑 "Hey, can I get your number?"', 2200);
   const ok = admin || Math.random() < 0.55;
-  if (ok) { contacts.push({ r, log: [], last: Date.now() }); ppToast('📱 Saved ' + r.name + ' · ' + resNumber(r) + (admin ? ' (admin: forced)' : '') + ' (press P for your phone)'); }
+  if (ok) { contacts.push({ r, log: [], last: Date.now() }); linkPerson(c, r); ppToast('📱 Saved ' + r.name + ' · ' + resNumber(r) + (admin ? ' (admin: forced)' : '') + ' (press P for your phone)'); }
   else { c.askFail = (c.askFail || 0) + 1; if (c.askFail >= 2) { c.askFail = 0; c.askBlock = now + 90; } }
   const blocked = !ok && c.askBlock && c.askBlock > now;
   setTimeout(() => { if (c.dead) return; citizenSay(c, ok ? (admin ? 'O-okay, okay! It is ' + resNumber(r) + '.' : pick(['Sure, why not! It is ', "Alright, you seem nice. It's "]) + resNumber(r) + '.') : blocked ? 'Stop asking! I am NOT giving you my number.' : pick(["Sorry, I don't give my number to strangers.", 'Hmm, not today.', 'Maybe if I knew you better.'])); }, 650);
@@ -4175,7 +4180,7 @@ function brPos(r) {
 }
 function brSay(r, t, face) { if (face && r.c) citizenSay(r.c, t); else phoneNotify(r, t); }
 function brStart(r, task) {
-  const pos = brPos(r); unmatRes(r);
+  const pos = brPos(r); if (!r.c) unmatRes(r);
   r.vis = { st: 'cmd', pos, h: 0, t: 0, task }; brMem(r).task = task;
 }
 function brainTry(r, text, face) {
@@ -4197,7 +4202,9 @@ function brainTry(r, text, face) {
     const from = nearestBld(brPos(r)); unmatRes(r); r.vis = { st: 'back', el: 0, rt: buildRoute(from, r.hb), dst: from, retries: 0, wait: 0 }; m.task = null;
     return reply('Okay, heading home.');
   }
-  if (/\b(are (you|u) coming|(you|u) (are not|aren't|arent|r not) coming|where (are|r) (you|u)|how far)\b/.test(t) && brWhere(r)) return reply(brWhere(r));
+  brTaxiWord = /\b(taxi|cab|uber)\b/.test(t);
+  if (brTaxiWord && /\b(come|take|board|get|use|send)\b/.test(t)) return brComeOver(r, reply, !/\b(here|where i am)\b/.test(t));
+  if (/\b(are (you|u) coming|(you|u) (are not|aren't|arent|r not) coming|where (are|r) (you|u)|how far)\b/.test(t) && brWhere(r)) { m.topic = 'where'; return reply(brWhere(r)); }
   if (/\b(come|go|get) (to|over|and see|see|visit)\b|\bcome here\b|\bcome now\b|\bvisit me\b/.test(t) && !/\b(with me|walk|tree)\b/.test(t)) return brComeOver(r, reply, /\b(place|house|home)\b/.test(t));
   let task = null, yes = '';
   const buy = t.match(/\bbuy (?:me )?(?:a |an |some |the )?([a-z ]+?) $/);
@@ -4226,6 +4233,8 @@ function brainMove(r, dt) {
   if (k.kind === 'follow') { x = P.pos.x; z = P.pos.z; near = 2.5; sp = 5; }
   const moving = !navStep(v.nav || (v.nav = {}), v.pos, { x, z }, sp, dt, near); if (moving && v.nav.h !== undefined) v.h = v.nav.h;
   visPlace(r, { x: v.pos.x, z: v.pos.z, h: v.h, m: 'walk' }, dt, !moving);
+  const gapF = Math.hypot(P.pos.x - v.pos.x, P.pos.z - v.pos.z); if (gapF < 15) k.was = true;
+  if (k.kind === 'follow' && k.was && gapF > 60 && taxiBook([r], taxiPlace('here'))) { phoneNotify(r, "You left me! I'm taking a taxi."); return; }
   if (moving) return;
   if (k.kind === 'buy' && !k.got) {
     k.got = true; r.mem.bought[k.item] = true; phoneNotify(r, 'Got the ' + k.item + '. Bringing it to you.'); k.kind = 'follow';
@@ -4269,10 +4278,12 @@ function brainTalk(r, t) {
   return say('unknown', has(/^ (what|who|where|when|how|do|does|can|is|are) /) ? "I don't know the answer to that one." : "I'm not sure I understand. Can you say it another way?");
 }
 // ---------- coming over: real travel by road, progress on request, and a night-time pick-up ----------
+let brTaxiWord = false;
 const brHome = () => myHomeB() || nearestBld(P.pos);
 const brFar = p => Math.max(1, Math.round(Math.hypot(p.x - P.pos.x, p.z - P.pos.z)));
 function brWhere(r) {
   const v = r.vis; if (!v) return null;
+  if (v.st === 'taxi') { const j = taxiOf(r); return j && j.aboard.includes(r) ? "I'm in the taxi, " + brFar(v.pos) + 'm from you.' : "I'm waiting for the taxi."; }
   if (v.st === 'go') return "I'm coming. About " + brFar(brPos(r)) + 'm from you, ' + (v.rt.mode === 'car' ? 'driving.' : 'walking.');
   if (v.st === 'wait') return "I'm here, about " + brFar(v.pos) + 'm from you.';
   if (v.st === 'pickup') return "I'm waiting outside my house, " + brFar(v.pos) + 'm from you. Follow the pink dot.';
@@ -4282,11 +4293,14 @@ function brWhere(r) {
 function brComeOver(r, reply, home) {
   const v = r.vis;
   if (v && v.st === 'go') return reply("I'm already coming! " + brFar(brPos(r)) + 'm to go.');
-  if (v && (v.st === 'wait' || v.st === 'pickup' || v.st === 'riding')) return reply(brWhere(r));
-  if (dayLight < 0.25) {
+  if (v && (v.st === 'wait' || v.st === 'pickup' || v.st === 'riding' || v.st === 'taxi')) return reply(brWhere(r));
+  const gap = brFar(brPos(r)), cab = brTaxiWord;
+  if (!cab && gap < 15) { brStart(r, { kind: 'follow' }); return reply("Sure, I'm right behind you."); }
+  if (dayLight < 0.25 && !cab) {
     unmatRes(r); const d = doorPt(r.hb); r.vis = { st: 'pickup', pos: new V3(d.x, 0, d.z), h: 0 };
     return reply("It's dark and I'm scared to walk. Can you pick me up? Drive to my house, follow the pink dot.");
   }
+  if ((cab || gap > 40) && taxiBook([r], taxiPlace(home ? 'home' : 'here'))) return reply("I'm taking a taxi, see you soon!");
   const from = v || r.c ? nearestBld(brPos(r)) : r.st === 'work' ? r.wb : r.hb, dst = home ? brHome() : nearestBld(P.pos, from);
   if (!from || !dst) return reply("Sorry, I can't find the way.");
   const rt = buildRoute(from, dst); if (rt.T > 240) return reply("That's too far for me. Can you pick me up later?");
@@ -4432,6 +4446,75 @@ function residentLeaving(r) { // walk out through the door before the trip start
   if (!citizens.includes(c) || !c.indoor.int) { r.c = null; return false; }
   c.leaving = true; return true;
 }
+
+// ---------- taxis: book from your phone, the driver goes fast by road, passengers walk up, sit in the back and ride ----------
+const TAXI = { jobs: [], pick: new Set(['me']) };
+const roadSnap = p => Math.abs(p.x - roadLn(p.x)) < Math.abs(p.z - roadLn(p.z)) ? { x: roadLn(p.x), z: p.z, v: 1 } : { x: p.x, z: roadLn(p.z), v: 0 };
+function roadPath(from, to) {
+  const A = roadSnap(from), B = roadSnap(to), H = roadLn(B.z), V = roadLn(B.x), path = [A];
+  path.push(A.v ? { x: A.x, z: H } : { x: V, z: A.z }, { x: V, z: H }, { x: V, z: B.z }, B); return path;
+}
+const taxiOf = who => TAXI.jobs.find(j => j.queue.includes(who) || j.aboard.includes(who));
+const riderPos = who => who === 'me' ? P.pos : brPos(who);
+const taxiPlace = to => { const b = myHomeB() || nearestBld(P.pos), d = doorPt(b); return to === 'home' ? { x: d.x, z: d.z, name: 'your place' } : { x: P.pos.x, z: P.pos.z, name: 'where you are' }; };
+function taxiBook(riders, dest) {
+  riders = riders.filter(w => !taxiOf(w)).slice(0, 3); if (!riders.length) return null;
+  const fare = 20 * riders.length; if (money < fare) { msg('🚕 The ride costs $' + fare, 2000); return null; } money -= fare; hud();
+  const first = riderPos(riders[0]), stop = roadSnap(first), sx = stop.v ? stop.x : stop.x - 60, sz = stop.v ? stop.z - 60 : stop.z;
+  const car = mkCar(sx, sz, stop.v ? 0 : Math.PI / 2, 0xf5c518, false, 'taxi', true); car.ai = null; car.cm = { taxi: 1 }; car.keepOcc = true;
+  const j = { car, queue: [...riders], aboard: [], dest, stage: 'pickup', path: [stop], t: 0, away: 0 };
+  for (const w of riders) if (w !== 'me') { const pos = brPos(w); if (w.c && w.c.indoor) unmatRes(w); else if (w.car) { if (w.car !== inCar) removeCar(w.car); w.car = null; } w.vis = { st: 'taxi', pos, h: 0, nav: {} }; }
+  TAXI.jobs.push(j); taxiSeats(j); msg('🚕 Taxi booked to ' + dest.name + ' · $' + fare, 2500); return j;
+}
+function taxiSeats(j) {
+  let i = 0; const list = [{ seat: 0, name: 'Moses', seed: 'taxi-driver' }];
+  for (const w of j.aboard) list.push({ seat: [2, 3, 1][i++], name: w === 'me' ? 'You' : w.name, seed: w === 'me' ? 'the-player' : w.id + w.name });
+  setOccupants(j.car, list);
+}
+function taxiDrive(j, dt) { // fast on the straights, slower into corners; true when at the end of the path
+  const c = j.car, p = j.path[0]; if (!p) { c.speed = 0; return true; }
+  const dx = p.x - c.pos.x, dz = p.z - c.pos.z, d = Math.hypot(dx, dz), sp = d < 12 ? Math.max(6, d * 2.4) : 28, s = Math.min(d, sp * dt);
+  if (d < 0.3) { j.path.shift(); return !j.path.length; }
+  c.pos.x += dx / d * s; c.pos.z += dz / d * s; const h = Math.atan2(dx, dz), dh = Math.atan2(Math.sin(h - c.h), Math.cos(h - c.h)); c.h += dh * Math.min(1, dt * 9);
+  c.speed = sp; c.mesh.position.copy(c.pos); c.mesh.rotation.y = c.h; animCar(c, dt, dh, 0); return false;
+}
+function taxiDrop(j, w) {
+  const c = j.car, side = carLocal(c, -2.2, 0, -0.5 - j.aboard.indexOf(w) * 0.9);
+  if (w === 'me') { P.pos.set(side.x, 0, side.z); P.vel.set(0, 0, 0); msg('🚕 You have arrived', 2000); return; }
+  w.vis = { st: 'cmd', pos: new V3(side.x, 0, side.z), h: 0, nav: {}, task: { kind: 'go', x: j.dest.x + j.aboard.indexOf(w) * 1.2, z: j.dest.z, place: j.dest.name } };
+}
+function taxiEnd(j) { TAXI.jobs.splice(TAXI.jobs.indexOf(j), 1); if (j.car !== inCar) removeCar(j.car); }
+function taxiTick(dt) {
+  for (const j of [...TAXI.jobs]) {
+    const c = j.car;
+    if (c === inCar || c.dead) { for (const w of [...j.queue, ...j.aboard]) if (w !== 'me') w.vis = null; TAXI.jobs.splice(TAXI.jobs.indexOf(j), 1); continue; }
+    if (j.stage === 'pickup') {
+      const there = taxiDrive(j, dt), door = carLocal(c, -1.8, 0, -0.9);
+      for (const w of [...j.queue]) if (w !== 'me') { // waiting, or walking up to the back door
+        const v = w.vis; if (!v || v.st !== 'taxi') { j.queue.splice(j.queue.indexOf(w), 1); continue; }
+        const at = there && j.queue[0] === w && navStep(v.nav, v.pos, door, 3.2, dt, 1.2);
+        visPlace(w, { x: v.pos.x, z: v.pos.z, h: v.nav.h || 0, m: 'walk' }, dt, !there || j.queue[0] !== w);
+        if (there && j.queue[0] === w) j.t += dt;
+        if (at || j.t > 25) { unmatRes(w); j.queue.shift(); j.aboard.push(w); j.t = 0; taxiSeats(j); phoneNotify(w, "I'm in the taxi, in the back seat."); }
+      }
+      if (there && j.queue[0] === 'me' && Math.hypot(P.pos.x - c.pos.x, P.pos.z - c.pos.z) < 9 && !inCar) { j.queue.shift(); j.aboard.push('me'); j.t = 0; taxiSeats(j); }
+      if (!j.queue.length) { if (!j.aboard.length) { taxiEnd(j); continue; } j.stage = 'ride'; j.path = roadPath(c.pos, j.dest); }
+      else if (there) { const next = riderPos(j.queue[0]), s = roadSnap(next); if (Math.hypot(s.x - c.pos.x, s.z - c.pos.z) > 14) j.path = roadPath(c.pos, next); }
+    } else if (j.stage === 'ride') {
+      if (taxiDrive(j, dt)) { for (const w of j.aboard) taxiDrop(j, w); for (const w of j.aboard) if (w !== 'me') phoneNotify(w, "I've arrived at " + j.dest.name + '.'); j.aboard = []; taxiSeats(j); j.stage = 'leave'; j.path = [roadSnap({ x: c.pos.x + Math.sin(c.h) * 40, z: c.pos.z + Math.cos(c.h) * 40 })]; }
+    } else { j.away += dt; if (taxiDrive(j, dt) || j.away > 5) taxiEnd(j); }
+    for (const w of j.aboard) { if (w === 'me') { P.pos.set(c.pos.x, 0, c.pos.z); P.vel.set(0, 0, 0); cam.position.set(c.pos.x - Math.sin(c.h) * 8, 4.2, c.pos.z - Math.cos(c.h) * 8); cam.lookAt(c.pos.x, 1.2, c.pos.z); } else if (w.vis) w.vis.pos.set(c.pos.x, 0, c.pos.z); }
+  }
+}
+// the phone app: choose who rides, then where to
+function taxiApp(body, mk) {
+  body.appendChild(mk('div', 'pp-sub', '<div style="padding:6px;max-width:none">Who is riding? (up to 3, $20 each)</div>'));
+  const row = (who, name) => { const d = mk('div', 'pp-row', '<div><div class="pp-name">' + (TAXI.pick.has(who) ? '✅ ' : '⬜ ') + ppEsc(name) + '</div></div>'); d.onclick = () => { if (!TAXI.pick.delete(who)) TAXI.pick.add(who); renderPhone(); }; body.appendChild(d); };
+  row('me', 'Me'); for (const c of contacts) row(c.r, c.r.name);
+  for (const [to, label] of [['home', '🏠 Taxi to my place'], ['here', '📍 Taxi to where I am']]) { const b = mk('button', 'pp-green', label); b.onclick = () => { if (taxiBook([...TAXI.pick], taxiPlace(to))) { TAXI.pick = new Set(['me']); closePhone(); } }; body.appendChild(b); }
+}
+// someone you met in the street stays that same person, so they can answer and come with you
+function linkPerson(c, r) { if (!c.g || r.c === c || r.vis) return; unmatRes(r); r.c = c; c.res = r; c.job = 'commuter'; c.faceT = 0; r.vis = { st: 'hang', pos: c.pos.clone(), h: c.yaw, t: 120 }; }
 
 // ---- police stations: patrol cars roll out, officers arrest thugs and take them to the station ----
 const PATROL_SP = 13;
@@ -7286,10 +7369,10 @@ const wedBtn = document.createElement('button'), resetBtn = document.createEleme
 const pillCss = 'position:fixed;left:14px;z-index:50;display:none;padding:8px 12px;border:0;border-radius:16px;color:#fff;font:700 12px system-ui,sans-serif;';
 wedBtn.style.cssText = pillCss + 'top:204px;background:#c2185b'; resetBtn.style.cssText = pillCss + 'top:244px;background:#444';
 resetBtn.textContent = '↩ Reset test marriage'; resetBtn.onclick = adminFamReset; document.body.append(wedBtn, resetBtn);
-let wedTarget = null; wedBtn.onclick = () => { adminWed(wedTarget); };
+let wedTarget = null; wedBtn.onclick = () => { const r = wedTarget && askResident(wedTarget); if (r && canAdminWed(r)) { linkPerson(wedTarget, r); adminWed(r); } };
 setInterval(() => {
-  const c = ADMIN.on && !inCar && !phoneOpen ? nearestCitizen() : null; wedTarget = c && canAdminWed(c.res) ? c.res : null;
-  wedBtn.style.display = wedTarget ? 'block' : 'none'; if (wedTarget) wedBtn.textContent = '⚡ Make ' + wedTarget.name + ' my wife';
+  const c = ADMIN.on && !inCar && !phoneOpen ? nearestCitizen() : null; const who = c && (c.res || c._askRes || c); wedTarget = c && !['kid', 'guard', 'cop'].includes(c.job) && !c.fam && WOMEN.has(who.name) && !(FAM.spouse && FAM.spouse.id === who.id) ? c : null;
+  wedBtn.style.display = wedTarget ? 'block' : 'none'; if (wedTarget) wedBtn.textContent = '⚡ Make ' + (wedTarget.res || wedTarget._askRes || wedTarget).name + ' my wife';
   let has = false; try { has = localStorage.getItem(TESTKEY) !== null; } catch (e) {} resetBtn.style.display = ADMIN.on && has ? 'block' : 'none';
 }, 300);
 
@@ -7453,7 +7536,7 @@ ren.setAnimationLoop(now => {
   { const pre = isTouch ? 'Tap DOOR: ' : 'Press E: '; let ht = ''; let carNear = null; if (!inCar) for (const c of cars) if (!c.dead && dist2(c.pos, P.pos) < 5) { carNear = c; break; } if (!inCar && !shopOpen) { if (shopNear()) ht = pre + 'open shop'; else { const u = nearestUse(), sv = u ? null : carServiceTarget(); if (u) ht = pre + USEN[u.f]; else if (sv) ht = pre + carServiceText(sv); else if (carNear) ht = pre + (carNear.bike ? 'get on bike' : 'open door'); else { const cz = nearestCitizen(); if (cz) ht = pre + 'talk to ' + cz.name + ' (' + (cz.label || cz.job) + ')'; } } } if (isTouch) { const cb = $('car'), want = !shopOpen && (inCar || !!ht); const lbl = inCar ? (inCar.bike ? 'OFF' : 'EXIT') : (carNear && !shopNear() && !nearestUse() ? 'DOOR' : 'USE'); if (cb._w !== want) { cb._w = want; cb.style.display = want ? 'flex' : 'none'; } if (cb._l !== lbl) { cb._l = lbl; cb.textContent = lbl; } } if (ht !== hintTxt) { hintTxt = ht; $('hint').textContent = ht; $('hint').style.display = ht ? 'block' : 'none'; } }
   miniT -= dt; if (miniT <= 0) { miniT = 0.066; if (!PL.on) drawMini(); }
   if (inCar) driveCar(dt); else if (enter) updateEnter(dt); else playerStep(dt);
-  ridersTick(); speedoTick();
+  ridersTick(); taxiTick(dt); speedoTick();
   updatePlayerModel(dt); if (typeof spaceTick === 'function') spaceTick(dt); carHeatTick(dt); carLidTick(dt); if (typeof hungerTick === 'function') hungerTick(dt); if (typeof homeLifeTick === 'function') homeLifeTick(dt); if (typeof couchTick === 'function') couchTick(dt); if (!inCar) engHudHide();
   if (held && mode === 'fight' && !inCar && !A51.fly) shoot();
   for (let i = enemies.length - 1; i >= 0; i--) { if (!enemies[i]) continue; if (enemies[i].dead) enemies.splice(i, 1); else enemyStep(enemies[i], dt); }
