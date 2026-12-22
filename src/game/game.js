@@ -3436,8 +3436,20 @@ function cbox(w, h, d, x, y, z, col) {
 // a whole person in 5 draw calls: body, 2 arms, 2 legs (vertex colours, merged)
 function mkCitizenModel(o) {
   const sh = o.shirt, pn = o.pants, sk = o.skin, body = [], arm = [], leg = [];
-  body.push(cbox(0.64, 0.7, 0.34, 0, 1.15, 0, sh), cbox(0.6, 0.26, 0.32, 0, 0.74, 0, pn), cbox(0.15, 0.12, 0.15, 0, 1.56, 0, sk), cbox(0.38, 0.4, 0.38, 0, 1.84, 0, sk), cbox(0.42, 0.12, 0.42, 0, 2.06, 0, o.hair), cbox(0.42, 0.32, 0.1, 0, 1.92, -0.17, o.hair), cbox(0.07, 0.1, 0.07, 0, 1.8, 0.2, sk),
-    cbox(0.07, 0.06, 0.02, -0.09, 1.87, 0.19, 0x111111), cbox(0.07, 0.06, 0.02, 0.09, 1.87, 0.19, 0x111111), cbox(0.12, 0.025, 0.02, 0, 1.74, 0.19, 0x9c3f36));
+  body.push(cbox(0.64, 0.7, 0.34, 0, 1.15, 0, sh), cbox(0.6, 0.26, 0.32, 0, 0.74, 0, pn), cbox(0.15, 0.12, 0.15, 0, 1.56, 0, sk), cbox(0.38, 0.4, 0.38, 0, 1.84, 0, sk), cbox(0.07, 0.1, 0.07, 0, 1.8, 0.2, sk),
+    cbox(0.07, 0.06, 0.02, -(o.eye || 0.09), 1.87, 0.19, 0x111111), cbox(0.07, 0.06, 0.02, o.eye || 0.09, 1.87, 0.19, 0x111111), cbox(0.12, o.woman ? 0.04 : 0.025, 0.02, 0, 1.74, 0.19, o.lips || 0x9c3f36));
+  const H = o.hair, st = o.style || 'short', hb = (w, h, d, x, y, z) => body.push(cbox(w, h, d, x, y, z, H));
+  if (st !== 'bald') { hb(0.42, 0.12, 0.42, 0, 2.06, 0); hb(0.42, st === 'long' || st === 'braids' ? 0.75 : st === 'bob' ? 0.45 : 0.32, 0.1, 0, st === 'long' || st === 'braids' ? 1.7 : st === 'bob' ? 1.86 : 1.92, -0.2); }
+  if (st === 'long' || st === 'bob') for (const x of [-0.22, 0.22]) hb(0.08, st === 'long' ? 0.6 : 0.36, 0.3, x, st === 'long' ? 1.78 : 1.9, -0.02);
+  if (st === 'bun') hb(0.22, 0.2, 0.2, 0, 2.18, -0.1);
+  if (st === 'ponytail') hb(0.14, 0.55, 0.14, 0, 1.75, -0.32);
+  if (st === 'afro') hb(0.56, 0.3, 0.52, 0, 2.11, -0.04);
+  if (st === 'flat') hb(0.4, 0.14, 0.4, 0, 2.17, 0);
+  if (st === 'braids') for (const x of [-0.17, 0.17]) hb(0.09, 0.5, 0.09, x, 1.55, 0.2);
+  if (o.beard) hb(0.3, 0.13, 0.06, 0, 1.69, 0.19);
+  if (o.skirt) body.push(cbox(0.72, 0.3, 0.42, 0, 0.66, 0, o.pants));
+  if (o.woman) body.push(cbox(0.46, 0.14, 0.08, 0, 1.3, 0.19, sh));
+  if (o.earring) for (const x of [-0.21, 0.21]) body.push(cbox(0.04, 0.09, 0.04, x, 1.76, 0, o.earring));
   if (o.hat) body.push(cbox(0.5, 0.12, 0.5, 0, 2.14, 0, o.hat), cbox(0.5, 0.03, 0.2, 0, 2.09, 0.27, o.hat));
   if (o.glasses) body.push(cbox(0.3, 0.07, 0.02, 0, 1.87, 0.2, 0x222222));
   if (o.pack) body.push(cbox(0.5, 0.55, 0.18, 0, 1.2, -0.26, o.pack));
@@ -3445,14 +3457,14 @@ function mkCitizenModel(o) {
   if (o.apron) body.push(cbox(0.5, 0.6, 0.04, 0, 1.0, 0.2, 0xf2f2f2));
   if (o.guitar) body.push(cbox(0.5, 0.45, 0.12, 0, 1.0, 0.28, 0x8b5a2b), cbox(0.08, 0.7, 0.06, 0.22, 1.5, 0.3, 0x5a3b1f));
   arm.push(cbox(0.2, 0.36, 0.2, 0, -0.18, 0, sh), cbox(0.16, 0.3, 0.16, 0, -0.5, 0, sk), cbox(0.15, 0.13, 0.15, 0, -0.72, 0, sk));
-  leg.push(cbox(0.24, 0.72, 0.26, 0, -0.36, 0, pn), cbox(0.26, 0.12, 0.36, 0, -0.66, 0.05, 0x222222));
+  leg.push(cbox(0.24, 0.72, 0.26, 0, -0.36, 0, o.skirt ? sk : pn), cbox(0.26, 0.12, 0.36, 0, -0.66, 0.05, 0x222222));
   const extraR = []; if (o.bag) extraR.push(cbox(0.3, 0.34, 0.14, 0.05, -0.95, 0.08, o.bag)); if (o.tool) extraR.push(cbox(0.08, 0.4, 0.08, 0, -0.9, 0.1, 0x8a8a8a), cbox(0.2, 0.1, 0.1, 0, -1.1, 0.1, 0x555555));
   const g = new THREE.Group(), part = (list, x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); p.add(new THREE.Mesh(mergeGeometries(list.map(q => q.clone()), false), CITMAT)); g.add(p); return p; };
-  g.add(new THREE.Mesh(mergeGeometries(body, false), CITMAT));
+  g.add(new THREE.Mesh(mergeGeometries(body, false), CITMAT)); g.scale.set(o.wide || 1, o.tall || 1, o.wide || 1);
   return { g, aL: part(arm, -0.42, 1.44), aR: part([...arm, ...extraR], 0.42, 1.44), lL: part(leg, -0.16, 0.72), lR: part(leg, 0.16, 0.72) };
 }
-function outfit(job) {
-  const o = { skin: pick(SKINS), hair: pick(HAIRS), shirt: pick(SHIRTS), pants: pick(PANTS), hat: Math.random() < 0.25 ? pick(SHIRTS) : 0, glasses: Math.random() < 0.2, pack: Math.random() < 0.2 ? pick(SHIRTS) : 0 };
+function outfit(job, look) {
+  const o = { ...look, hat: Math.random() < 0.25 ? pick(SHIRTS) : 0, glasses: Math.random() < 0.2, pack: Math.random() < 0.2 ? pick(SHIRTS) : 0 };
   if (job === 'worker') Object.assign(o, { hat: 0xf1c40f, vest: 0xff7f11, shirt: 0x7f8c8d, tool: true, pack: 0 });
   if (job === 'vendor') Object.assign(o, { hat: 0, apron: true, pack: 0 });
   if (job === 'busker') Object.assign(o, { guitar: true, hat: 0x1b4f8a, pack: 0 });
@@ -3504,8 +3516,9 @@ function roadSpot() {
   return null;
 }
 function mkCitizen(job, x, z, yaw, extra) {
-  const M = mkCitizenModel(outfit((extra && extra.role) || job)), g = M.g; g.position.set(x, 0, z); scene.add(g); if (job === 'kid') g.scale.setScalar(0.65);
-  const c = Object.assign({ id: ++citSeq, job, name: pick(NAMES), g, aL: M.aL, aR: M.aR, lL: M.lL, lR: M.lR, pos: new V3(x, 0, z), yaw: yaw || 0, vyaw: yaw || 0, t: Math.random() * 10, ph: Math.random() * 6, state: 'walk', fleeT: 0, chk: 0, from: new V3(), hidden: false, extras: [], speakT: 4 + Math.random() * 8, faceT: 0, dead: false }, extra || {});
+  const name = (extra && extra.name) || pick(NAMES), seed = (extra && (extra.seed || (extra.res && extra.res.id + extra.res.name))) || name + Math.random();
+  const look = (extra && extra.look) || genes(seed, WOMEN.has(name)), M = mkCitizenModel(outfit((extra && extra.role) || job, look)), g = M.g; g.position.set(x, 0, z); scene.add(g); if (job === 'kid') g.scale.multiplyScalar(0.65);
+  const c = Object.assign({ id: ++citSeq, job, name, g, aL: M.aL, aR: M.aR, lL: M.lL, lR: M.lR, pos: new V3(x, 0, z), yaw: yaw || 0, vyaw: yaw || 0, t: Math.random() * 10, ph: Math.random() * 6, state: 'walk', fleeT: 0, chk: 0, from: new V3(), hidden: false, extras: [], speakT: 4 + Math.random() * 8, faceT: 0, dead: false }, extra || {});
   citizens.push(c); return c;
 }
 function removeCitizen(c) {
@@ -3643,6 +3656,23 @@ function updateCitizens(dt) {
     if (b.t > 0 && !b.c.dead && !b.c.hidden) { b.t -= dt; const v = new V3(b.c.pos.x, 2.5, b.c.pos.z).project(cam); if (v.z > 1 || v.z < -1) b.el.style.display = 'none'; else { b.el.style.display = 'block'; b.el.style.transform = `translate(${(v.x * 0.5 + 0.5) * innerWidth}px,${(-v.y * 0.5 + 0.5) * innerHeight}px) translate(-50%,-100%)`; } }
     else { b.t = 0; b.el.style.display = 'none'; }
   }
+}
+
+// ---------- looks: every person is different, the same person always looks the same, children take after their parents ----------
+const WOMEN = new Set('Ada Lena Zuri Mia Nia Amara Sana Yara Imani Noor Rosa Asha Lulu Grace Aya Zoe Ruth'.split(' '));
+function seeded(s) { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822507) ^ 0x9e3779b9; return ((h >>> 0) % 10000) / 10000; }; }
+function genes(seed, woman) {
+  const R = seeded(seed), of = a => a[Math.floor(R() * a.length)];
+  return { woman, skin: of(SKINS), hair: of(HAIRS), style: of(woman ? ['long', 'bun', 'ponytail', 'bob', 'afro', 'braids'] : ['short', 'short', 'flat', 'afro', 'bald']),
+    eye: of([0.075, 0.09, 0.105]), tall: 0.93 + R() * (woman ? 0.1 : 0.15), wide: woman ? 0.82 + R() * 0.16 : 0.95 + R() * 0.17,
+    shirt: woman ? of([0xe84393, 0x9b59b6, 0xf39c12, 0x16a085, 0xe74c3c, 0x3498db, 0xfdcb6e, 0xffffff]) : of(SHIRTS), pants: of(PANTS),
+    skirt: woman && R() < 0.6, lips: of([0xb03a48, 0x8e2f3c, 0xd35d6e]), earring: woman && R() < 0.5 ? of([0xf1c40f, 0xecf0f1, 0x1abc9c]) : 0, beard: !woman && R() < 0.3 };
+}
+const DAD_GENES = () => genes('the-player', false);
+function childGenes(kid, momName, momSeed) {
+  const m = genes(momSeed, true), d = DAD_GENES(), R = seeded('kid' + kid.n + momName), woman = kid.g === 'g', g = genes('style' + kid.n + momName, woman);
+  const either = k => R() < 0.5 ? m[k] : d[k], mix = (a, b) => [16, 8, 0].reduce((v, s) => v | ((((a >> s & 255) + (b >> s & 255)) >> 1) << s), 0);
+  return Object.assign(g, { skin: mix(m.skin, d.skin), hair: either('hair'), eye: either('eye'), tall: (m.tall + d.tall) / 2, beard: false });
 }
 
 // ---------- traffic: cars that drive themselves around the city (carjack them with E) ----------
@@ -4058,7 +4088,7 @@ function brainTry(r, text, face) {
   const reply = s => { if (face) brSay(r, s, true); else setTimeout(() => brSay(r, s), 900); return true; };
   const please = /\b(please|pls|plz|come on|for me|i beg)\b/.test(t);
   // questions about what I was asked to do
-  if (/\bdid (you|u)\b/.test(t)) {
+  if (/\bdid (you|u) (buy|bought|get|do it|do that|go)\b/.test(t)) {
     const item = Object.keys(m.bought).pop();
     if (m.task && m.task.kind === 'buy') return reply(m.task.got ? 'Yes, I got the ' + m.task.item + '.' : "Not yet, I'm on my way to buy the " + m.task.item + '.');
     if (/\b(buy|bought|get|got)\b/.test(t)) {
@@ -4084,12 +4114,12 @@ function brainTry(r, text, face) {
   } else if (/\b(my (place|house|home)|our (place|house|home))\b/.test(t)) {
     const b = myHomeB(); if (!b) return reply("I don't know where you live.");
     task = { kind: 'go', x: b.x, z: b.z + 6, place: 'your place' }; yes = "Alright, I'll go to your place and wait.";
-  } else if (/\b(follow|walk|come with|let's go|lets go)\b/.test(t)) {
+  } else if (/\b(follow me|go for a walk|take a walk|walk with me|come with me|let's go|lets go)\b/.test(t)) {
     task = { kind: 'follow' }; yes = /walk/.test(t) ? 'A walk sounds nice. Lead the way!' : 'Right behind you.';
   } else if (/\b(wait here|stay here|wait for me|stay there|wait there)\b/.test(t)) {
     task = { kind: 'go', x: P.pos.x + 1.5, z: P.pos.z, place: 'here' }; yes = "Okay, I'll wait right here.";
   }
-  if (!task) return false;
+  if (!task) { if (/\b(come|visit|meet|over here|pick me|hang out|see you)\b/.test(t)) return false; return reply(brainTalk(r, t)); }
   // they can say no: it depends on affection, the hour, work, and how nicely you ask
   const like = FAM.aff[r.id] || 0; if (please) m.pleads++;
   const score = 0.6 + like / 200 + m.pleads * 0.25 - (r.st === 'work' ? 0.35 : 0) - (dayLight < 0.25 ? 0.35 : 0);
@@ -4108,6 +4138,37 @@ function brainMove(r, dt) {
     k.got = true; r.mem.bought[k.item] = true; phoneNotify(r, 'Got the ' + k.item + '. Bringing it to you.'); k.kind = 'follow';
     r.mem.task = null;
   } else if (k.kind === 'go' && !k.there) { k.there = true; phoneNotify(r, "I'm at " + k.place + ', waiting.'); }
+}
+
+// talking: answer what was actually said, with the same tastes every time
+function brainTalk(r, t) {
+  const R = seeded('me' + r.id + r.name), of = a => a[Math.floor(R() * a.length)], m = brMem(r);
+  const food = of(['rice and beans', 'chapati', 'pizza', 'matooke', 'noodles', 'grilled chicken']), hobby = of(['football', 'music', 'drawing', 'dancing', 'reading', 'swimming']);
+  const job = r.role === 'student' ? "I'm a student" : r.role === 'teacher' ? "I'm a teacher" : 'I work at ' + (r.workName || 'the office');
+  const has = re => re.test(t), say = (topic, s) => { m.topic = topic; return s; };
+  if (has(/\b(your name|who are you|who r u)\b/)) return say('name', "I'm " + r.name + '.');
+  const nm = t.match(/\b(?:my name is|call me|i am called) ([a-z]+)/); if (nm) { m.you = nm[1][0].toUpperCase() + nm[1].slice(1); return say('name', 'Nice to meet you, ' + m.you + '.'); }
+  if (has(/\bmy name\b/)) return say('name', m.you ? "You're " + m.you + '.' : "You haven't told me your name.");
+  if (has(/\b(how are|how r|how's|hows|what's up|whats up|wassup|how you)\b/)) return say('mood', "I'm fine, thanks. " + (r.st === 'work' ? 'Busy at work. ' : '') + 'How are you?');
+  if (has(/\b(i'm|im|i am|i feel) (not (fine|good|ok|okay)|sad|tired|bad|sick|angry|bored|lonely|stressed)\b/)) return say('feel', "I'm sorry. What happened?");
+  if (has(/\b(i'm|im|i am|i feel|am) (fine|good|great|ok|okay|happy|well)\b/)) return say('mood', "I'm glad. What have you been up to?");
+  if (has(/\b(house|home|live|room)\b/)) return say('house', has(/\b(your|you)\b/) ? "I've got a place not far from here. It's small but I like it." : 'Houses, yes. A good one needs a comfy bed and a kitchen. What about yours?');
+  if (has(/\b(job|work|school|study|class|office|career)\b/)) return say('work', has(/\b(your|you|u)\b/) ? job + '. Some days are long.' : 'Work matters. Are you enjoying yours?');
+  if (has(/\b(food|eat|hungry|cook|lunch|dinner|breakfast|drink)\b/)) return say('food', 'My favourite is ' + food + '. What do you like to eat?');
+  if (has(/\b(hobby|fun|free time|football|music|sing|dance|dancing|draw|read|swim|game)\b/)) return say('hobby', 'I really enjoy ' + hobby + '. Do you?');
+  if (has(/\b(family|mother|father|mum|dad|sister|brother|kids|children|married|husband|wife)\b/)) return say('family', FAM.spouse && FAM.spouse.id === r.id ? "We're family now. I love our home." : "My family means a lot to me. I'm not married. Are you close to yours?");
+  if (has(/\b(car|drive|driving|motor)\b/)) return say('car', has(/\b(your|you)\b/) ? 'I sometimes drive to work. Traffic can be awful.' : 'Cars are nice. Just drive carefully.');
+  if (has(/\b(police|thief|steal|crime|gun)\b/)) return say('police', "That worries me. I'd rather stay out of trouble.");
+  if (has(/\b(moon|space|ufo|planet|rocket|nasa|mars)\b/)) return say('space', "Space amazes me. Have you been up there?");
+  if (has(/\b(weather|rain|sun|hot|cold|night|morning|today)\b/)) return say('time', dayLight < 0.25 ? "It's dark out. I like quiet nights." : "It's a good day to be outside.");
+  if (has(/\b(love|like me|miss|cute|beautiful|handsome|pretty|date|kiss)\b/)) return say('love', (FAM.aff[r.id] || 0) > 50 ? 'I like you too. I enjoy being with you.' : "That's sweet, but we're still getting to know each other.");
+  if (has(/\b(sorry)\b/)) return say('sorry', "It's okay.");
+  if (has(/\b(thanks|thank you|thx)\b/)) return say(m.topic, "You're welcome.");
+  if (has(/^ (hi|hey|hello|yo|sup)\b/)) return say('hi', 'Hi' + (m.you ? ' ' + m.you : '') + '.');
+  if (has(/^ (why|how come) /)) return say(m.topic, m.topic === 'food' ? 'I grew up eating it.' : m.topic === 'hobby' ? 'It helps me relax.' : m.topic === 'work' ? 'It pays the bills, and I like the people.' : "I'm not sure. It's just how I feel.");
+  if (has(/^ (yes|yeah|yep|no|nope|me too|ok|okay|sure) $/)) return say(m.topic, m.topic === 'feel' ? "I'm here if you want to talk." : 'I see. Tell me more.');
+  if (m.topic === 'feel') return say('feel', "That sounds hard. I'm listening.");
+  return say('unknown', has(/^ (what|who|where|when|how|do|does|can|is|are) /) ? "I don't know the answer to that one." : "I'm not sure I understand. Can you say it another way?");
 }
 
 // ---- police stations: patrol cars roll out, officers arrest thugs and take them to the station ----
@@ -5039,9 +5100,9 @@ function famMember(key, mk) { // spawn / remove a family citizen standing outsid
 }
 function famHome() { if (!FAM.home) return FAM.spouse ? myHomeB() : null; return buildings.find(b => Math.abs(b.x - FAM.home.x) < 1 && Math.abs(b.z - FAM.home.z) < 1) || null; }
 const famMonth = () => FAM.preg ? Math.min(9, Math.floor(FAM.preg.t / 1.5 * 9) + 1) : 0;
-function giveBirth() { const g = Math.random() < 0.5 ? 'b' : 'g', n = pick(NAMES); FAM.kids.push({ n, age: 0, g, pm: -1 }); FAM.preg = null; famSave(); famBanner('👶 ' + (FAM.spouse ? FAM.spouse.name : 'She') + ' gave birth to ' + (g === 'b' ? 'a baby boy' : 'a baby girl') + '!\nWelcome, ' + n, 3800); msg('👶 ' + n + ' is born! Mother and baby are healthy', 6000); }
+function giveBirth() { const g = Math.random() < 0.5 ? 'b' : 'g', n = pick(NAMES.filter(x => WOMEN.has(x) === (g === 'g'))); FAM.kids.push({ n, age: 0, g, pm: -1 }); FAM.preg = null; famSave(); famBanner('👶 ' + (FAM.spouse ? FAM.spouse.name : 'She') + ' gave birth to ' + (g === 'b' ? 'a baby boy' : 'a baby girl') + '!\nWelcome, ' + n, 3800); msg('👶 ' + n + ' is born! Mother and baby are healthy', 6000); }
 function famBelly(c, tt) { const p = (tt !== undefined ? tt : FAM.preg && FAM.preg.t) > 0.17 ? Math.min(1, (tt !== undefined ? tt : FAM.preg.t) / 1.5) : 0; if (!p) { if (c.belly) { c.g.remove(c.belly); c.belly = null; } return; } if (!c.belly) { c.belly = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), new THREE.MeshLambertMaterial({ color: 0xd9d9d9 })); c.belly.position.set(0, 1.02, 0.2); c.g.add(c.belly); } c.belly.scale.setScalar(0.45 + 1.15 * p); c.belly.position.z = 0.17 + 0.1 * p; }
-function giveBirthPP(pg) { const g = Math.random() < 0.5 ? 'b' : 'g', n = pick(NAMES); FAM.kids.push({ n, age: 0, g, pm: -1, mom: pg.name }); FAM.pp.splice(FAM.pp.indexOf(pg), 1); famSave(); famBanner('👶 ' + pg.name + ' gave birth to your ' + (g === 'b' ? 'baby boy' : 'baby girl') + '!\n' + n, 3800); msg('👶 ' + pg.name + ' had your baby: ' + n + '! The child joins your family', 6500); }
+function giveBirthPP(pg) { const g = Math.random() < 0.5 ? 'b' : 'g', n = pick(NAMES.filter(x => WOMEN.has(x) === (g === 'g'))); FAM.kids.push({ n, age: 0, g, pm: -1, mom: pg.name }); FAM.pp.splice(FAM.pp.indexOf(pg), 1); famSave(); famBanner('👶 ' + pg.name + ' gave birth to your ' + (g === 'b' ? 'baby boy' : 'baby girl') + '!\n' + n, 3800); msg('👶 ' + pg.name + ' had your baby: ' + n + '! The child joins your family', 6500); }
 function famTick(dt) {
   for (const pg of FAM.pp.slice()) { pg.t += dt / 300; const r = residents.find(x => x.id === pg.id); if (!pg.told && pg.t > 0.17) { pg.told = 1; famSave(); if (r && contactOf(r)) phoneNotify(r, 'I need to tell you something... I am pregnant with your baby. 🤰'); msg('🤰 ' + pg.name + ' is pregnant with your baby!', 6000); } if (pg.t >= 1.5) giveBirthPP(pg); else if (r && r.c && !r.c.dead && pg.t > 0.17) famBelly(r.c, pg.t); }
   if (FAM.preg && FAM.spouse) { FAM.preg.t += dt / 300; if (!FAM.preg.told && FAM.preg.t > 0.17) { FAM.preg.told = 1; famSave(); const r = famR(); if (r) phoneNotify(r, 'I have wonderful news... I am pregnant! 🤰💕'); msg('🤰 ' + FAM.spouse.name + ' is pregnant! Nine months to go', 6000); } if (FAM.preg.t >= 1.5) giveBirth(); }
@@ -5057,7 +5118,7 @@ function famTick(dt) {
       if (!m.here) { if (c) { removeCitizen(c); FAM.mem[m.key] = null; } return; }
       if (c) { const dx = P.pos.x - c.pos.x, dz = P.pos.z - c.pos.z; if (Math.hypot(dx, dz) < 14) c.yaw = Math.atan2(dx, dz); if (m.key === 's') famBelly(c); return; }
       if (citizens.length > (isTouch ? 28 : 46)) return; const x = door.x + px * (i - 1) * 1.5 + nx * 1.2, z = door.z + pz * (i - 1) * 1.5 + nz * 1.2;
-      try { c = mkCitizen('suit', x, z, b.ry, { role: m.kid ? 'student' : 'worker', label: m.label, name: m.name, isStatic: true, home: new V3(x, 0, z), tgt: new V3(x, 0, z) }); c.stand = true; c.fam = { key: m.key, kid: m.kid || null }; c.g.scale.setScalar(m.sc); FAM.mem[m.key] = c; if (m.key === 's') famBelly(c); } catch (e) {} });
+      try { c = mkCitizen('suit', x, z, b.ry, { role: m.kid ? 'student' : 'worker', label: m.label, name: m.name, seed: m.key === 's' ? FAM.spouse.id + FAM.spouse.name : m.key, look: m.kid ? childGenes(m.kid, m.kid.mom || (FAM.spouse && FAM.spouse.name), m.kid.mom || (FAM.spouse && FAM.spouse.id + FAM.spouse.name)) : null, isStatic: true, home: new V3(x, 0, z), tgt: new V3(x, 0, z) }); c.stand = true; c.fam = { key: m.key, kid: m.kid || null }; c.g.scale.multiplyScalar(m.sc); FAM.mem[m.key] = c; if (m.key === 's') famBelly(c); } catch (e) {} });
     for (const k in FAM.mem) if (!live.has(k) && FAM.mem[k]) { removeCitizen(FAM.mem[k]); FAM.mem[k] = null; }
   } else for (const k in FAM.mem) if (FAM.mem[k]) { removeCitizen(FAM.mem[k]); FAM.mem[k] = null; }
   FAM.hudT -= dt; if (FAM.hudT <= 0) { FAM.hudT = 1; const t = '🎂 ' + FAM.age + (FAM.spouse ? '  💍 ' + FAM.spouse.name : '') + (FAM.preg ? '  🤰 month ' + famMonth() + '/9' : '') + (FAM.kids.length ? '  👶×' + FAM.kids.length : ''); if (famEl._t !== t) { famEl._t = t; famEl.textContent = t; } }

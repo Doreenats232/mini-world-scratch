@@ -41,8 +41,20 @@ function cbox(w, h, d, x, y, z, col) {
 // a whole person in 5 draw calls: body, 2 arms, 2 legs (vertex colours, merged)
 function mkCitizenModel(o) {
   const sh = o.shirt, pn = o.pants, sk = o.skin, body = [], arm = [], leg = [];
-  body.push(cbox(0.64, 0.7, 0.34, 0, 1.15, 0, sh), cbox(0.6, 0.26, 0.32, 0, 0.74, 0, pn), cbox(0.15, 0.12, 0.15, 0, 1.56, 0, sk), cbox(0.38, 0.4, 0.38, 0, 1.84, 0, sk), cbox(0.42, 0.12, 0.42, 0, 2.06, 0, o.hair), cbox(0.42, 0.32, 0.1, 0, 1.92, -0.17, o.hair), cbox(0.07, 0.1, 0.07, 0, 1.8, 0.2, sk),
-    cbox(0.07, 0.06, 0.02, -0.09, 1.87, 0.19, 0x111111), cbox(0.07, 0.06, 0.02, 0.09, 1.87, 0.19, 0x111111), cbox(0.12, 0.025, 0.02, 0, 1.74, 0.19, 0x9c3f36));
+  body.push(cbox(0.64, 0.7, 0.34, 0, 1.15, 0, sh), cbox(0.6, 0.26, 0.32, 0, 0.74, 0, pn), cbox(0.15, 0.12, 0.15, 0, 1.56, 0, sk), cbox(0.38, 0.4, 0.38, 0, 1.84, 0, sk), cbox(0.07, 0.1, 0.07, 0, 1.8, 0.2, sk),
+    cbox(0.07, 0.06, 0.02, -(o.eye || 0.09), 1.87, 0.19, 0x111111), cbox(0.07, 0.06, 0.02, o.eye || 0.09, 1.87, 0.19, 0x111111), cbox(0.12, o.woman ? 0.04 : 0.025, 0.02, 0, 1.74, 0.19, o.lips || 0x9c3f36));
+  const H = o.hair, st = o.style || 'short', hb = (w, h, d, x, y, z) => body.push(cbox(w, h, d, x, y, z, H));
+  if (st !== 'bald') { hb(0.42, 0.12, 0.42, 0, 2.06, 0); hb(0.42, st === 'long' || st === 'braids' ? 0.75 : st === 'bob' ? 0.45 : 0.32, 0.1, 0, st === 'long' || st === 'braids' ? 1.7 : st === 'bob' ? 1.86 : 1.92, -0.2); }
+  if (st === 'long' || st === 'bob') for (const x of [-0.22, 0.22]) hb(0.08, st === 'long' ? 0.6 : 0.36, 0.3, x, st === 'long' ? 1.78 : 1.9, -0.02);
+  if (st === 'bun') hb(0.22, 0.2, 0.2, 0, 2.18, -0.1);
+  if (st === 'ponytail') hb(0.14, 0.55, 0.14, 0, 1.75, -0.32);
+  if (st === 'afro') hb(0.56, 0.3, 0.52, 0, 2.11, -0.04);
+  if (st === 'flat') hb(0.4, 0.14, 0.4, 0, 2.17, 0);
+  if (st === 'braids') for (const x of [-0.17, 0.17]) hb(0.09, 0.5, 0.09, x, 1.55, 0.2);
+  if (o.beard) hb(0.3, 0.13, 0.06, 0, 1.69, 0.19);
+  if (o.skirt) body.push(cbox(0.72, 0.3, 0.42, 0, 0.66, 0, o.pants));
+  if (o.woman) body.push(cbox(0.46, 0.14, 0.08, 0, 1.3, 0.19, sh));
+  if (o.earring) for (const x of [-0.21, 0.21]) body.push(cbox(0.04, 0.09, 0.04, x, 1.76, 0, o.earring));
   if (o.hat) body.push(cbox(0.5, 0.12, 0.5, 0, 2.14, 0, o.hat), cbox(0.5, 0.03, 0.2, 0, 2.09, 0.27, o.hat));
   if (o.glasses) body.push(cbox(0.3, 0.07, 0.02, 0, 1.87, 0.2, 0x222222));
   if (o.pack) body.push(cbox(0.5, 0.55, 0.18, 0, 1.2, -0.26, o.pack));
@@ -50,14 +62,14 @@ function mkCitizenModel(o) {
   if (o.apron) body.push(cbox(0.5, 0.6, 0.04, 0, 1.0, 0.2, 0xf2f2f2));
   if (o.guitar) body.push(cbox(0.5, 0.45, 0.12, 0, 1.0, 0.28, 0x8b5a2b), cbox(0.08, 0.7, 0.06, 0.22, 1.5, 0.3, 0x5a3b1f));
   arm.push(cbox(0.2, 0.36, 0.2, 0, -0.18, 0, sh), cbox(0.16, 0.3, 0.16, 0, -0.5, 0, sk), cbox(0.15, 0.13, 0.15, 0, -0.72, 0, sk));
-  leg.push(cbox(0.24, 0.72, 0.26, 0, -0.36, 0, pn), cbox(0.26, 0.12, 0.36, 0, -0.66, 0.05, 0x222222));
+  leg.push(cbox(0.24, 0.72, 0.26, 0, -0.36, 0, o.skirt ? sk : pn), cbox(0.26, 0.12, 0.36, 0, -0.66, 0.05, 0x222222));
   const extraR = []; if (o.bag) extraR.push(cbox(0.3, 0.34, 0.14, 0.05, -0.95, 0.08, o.bag)); if (o.tool) extraR.push(cbox(0.08, 0.4, 0.08, 0, -0.9, 0.1, 0x8a8a8a), cbox(0.2, 0.1, 0.1, 0, -1.1, 0.1, 0x555555));
   const g = new THREE.Group(), part = (list, x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); p.add(new THREE.Mesh(mergeGeometries(list.map(q => q.clone()), false), CITMAT)); g.add(p); return p; };
-  g.add(new THREE.Mesh(mergeGeometries(body, false), CITMAT));
+  g.add(new THREE.Mesh(mergeGeometries(body, false), CITMAT)); g.scale.set(o.wide || 1, o.tall || 1, o.wide || 1);
   return { g, aL: part(arm, -0.42, 1.44), aR: part([...arm, ...extraR], 0.42, 1.44), lL: part(leg, -0.16, 0.72), lR: part(leg, 0.16, 0.72) };
 }
-function outfit(job) {
-  const o = { skin: pick(SKINS), hair: pick(HAIRS), shirt: pick(SHIRTS), pants: pick(PANTS), hat: Math.random() < 0.25 ? pick(SHIRTS) : 0, glasses: Math.random() < 0.2, pack: Math.random() < 0.2 ? pick(SHIRTS) : 0 };
+function outfit(job, look) {
+  const o = { ...look, hat: Math.random() < 0.25 ? pick(SHIRTS) : 0, glasses: Math.random() < 0.2, pack: Math.random() < 0.2 ? pick(SHIRTS) : 0 };
   if (job === 'worker') Object.assign(o, { hat: 0xf1c40f, vest: 0xff7f11, shirt: 0x7f8c8d, tool: true, pack: 0 });
   if (job === 'vendor') Object.assign(o, { hat: 0, apron: true, pack: 0 });
   if (job === 'busker') Object.assign(o, { guitar: true, hat: 0x1b4f8a, pack: 0 });
@@ -109,8 +121,9 @@ function roadSpot() {
   return null;
 }
 function mkCitizen(job, x, z, yaw, extra) {
-  const M = mkCitizenModel(outfit((extra && extra.role) || job)), g = M.g; g.position.set(x, 0, z); scene.add(g); if (job === 'kid') g.scale.setScalar(0.65);
-  const c = Object.assign({ id: ++citSeq, job, name: pick(NAMES), g, aL: M.aL, aR: M.aR, lL: M.lL, lR: M.lR, pos: new V3(x, 0, z), yaw: yaw || 0, vyaw: yaw || 0, t: Math.random() * 10, ph: Math.random() * 6, state: 'walk', fleeT: 0, chk: 0, from: new V3(), hidden: false, extras: [], speakT: 4 + Math.random() * 8, faceT: 0, dead: false }, extra || {});
+  const name = (extra && extra.name) || pick(NAMES), seed = (extra && (extra.seed || (extra.res && extra.res.id + extra.res.name))) || name + Math.random();
+  const look = (extra && extra.look) || genes(seed, WOMEN.has(name)), M = mkCitizenModel(outfit((extra && extra.role) || job, look)), g = M.g; g.position.set(x, 0, z); scene.add(g); if (job === 'kid') g.scale.multiplyScalar(0.65);
+  const c = Object.assign({ id: ++citSeq, job, name, g, aL: M.aL, aR: M.aR, lL: M.lL, lR: M.lR, pos: new V3(x, 0, z), yaw: yaw || 0, vyaw: yaw || 0, t: Math.random() * 10, ph: Math.random() * 6, state: 'walk', fleeT: 0, chk: 0, from: new V3(), hidden: false, extras: [], speakT: 4 + Math.random() * 8, faceT: 0, dead: false }, extra || {});
   citizens.push(c); return c;
 }
 function removeCitizen(c) {

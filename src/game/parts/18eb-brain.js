@@ -16,7 +16,7 @@ function brainTry(r, text, face) {
   const reply = s => { if (face) brSay(r, s, true); else setTimeout(() => brSay(r, s), 900); return true; };
   const please = /\b(please|pls|plz|come on|for me|i beg)\b/.test(t);
   // questions about what I was asked to do
-  if (/\bdid (you|u)\b/.test(t)) {
+  if (/\bdid (you|u) (buy|bought|get|do it|do that|go)\b/.test(t)) {
     const item = Object.keys(m.bought).pop();
     if (m.task && m.task.kind === 'buy') return reply(m.task.got ? 'Yes, I got the ' + m.task.item + '.' : "Not yet, I'm on my way to buy the " + m.task.item + '.');
     if (/\b(buy|bought|get|got)\b/.test(t)) {
@@ -42,12 +42,12 @@ function brainTry(r, text, face) {
   } else if (/\b(my (place|house|home)|our (place|house|home))\b/.test(t)) {
     const b = myHomeB(); if (!b) return reply("I don't know where you live.");
     task = { kind: 'go', x: b.x, z: b.z + 6, place: 'your place' }; yes = "Alright, I'll go to your place and wait.";
-  } else if (/\b(follow|walk|come with|let's go|lets go)\b/.test(t)) {
+  } else if (/\b(follow me|go for a walk|take a walk|walk with me|come with me|let's go|lets go)\b/.test(t)) {
     task = { kind: 'follow' }; yes = /walk/.test(t) ? 'A walk sounds nice. Lead the way!' : 'Right behind you.';
   } else if (/\b(wait here|stay here|wait for me|stay there|wait there)\b/.test(t)) {
     task = { kind: 'go', x: P.pos.x + 1.5, z: P.pos.z, place: 'here' }; yes = "Okay, I'll wait right here.";
   }
-  if (!task) return false;
+  if (!task) { if (/\b(come|visit|meet|over here|pick me|hang out|see you)\b/.test(t)) return false; return reply(brainTalk(r, t)); }
   // they can say no: it depends on affection, the hour, work, and how nicely you ask
   const like = FAM.aff[r.id] || 0; if (please) m.pleads++;
   const score = 0.6 + like / 200 + m.pleads * 0.25 - (r.st === 'work' ? 0.35 : 0) - (dayLight < 0.25 ? 0.35 : 0);
@@ -66,4 +66,35 @@ function brainMove(r, dt) {
     k.got = true; r.mem.bought[k.item] = true; phoneNotify(r, 'Got the ' + k.item + '. Bringing it to you.'); k.kind = 'follow';
     r.mem.task = null;
   } else if (k.kind === 'go' && !k.there) { k.there = true; phoneNotify(r, "I'm at " + k.place + ', waiting.'); }
+}
+
+// talking: answer what was actually said, with the same tastes every time
+function brainTalk(r, t) {
+  const R = seeded('me' + r.id + r.name), of = a => a[Math.floor(R() * a.length)], m = brMem(r);
+  const food = of(['rice and beans', 'chapati', 'pizza', 'matooke', 'noodles', 'grilled chicken']), hobby = of(['football', 'music', 'drawing', 'dancing', 'reading', 'swimming']);
+  const job = r.role === 'student' ? "I'm a student" : r.role === 'teacher' ? "I'm a teacher" : 'I work at ' + (r.workName || 'the office');
+  const has = re => re.test(t), say = (topic, s) => { m.topic = topic; return s; };
+  if (has(/\b(your name|who are you|who r u)\b/)) return say('name', "I'm " + r.name + '.');
+  const nm = t.match(/\b(?:my name is|call me|i am called) ([a-z]+)/); if (nm) { m.you = nm[1][0].toUpperCase() + nm[1].slice(1); return say('name', 'Nice to meet you, ' + m.you + '.'); }
+  if (has(/\bmy name\b/)) return say('name', m.you ? "You're " + m.you + '.' : "You haven't told me your name.");
+  if (has(/\b(how are|how r|how's|hows|what's up|whats up|wassup|how you)\b/)) return say('mood', "I'm fine, thanks. " + (r.st === 'work' ? 'Busy at work. ' : '') + 'How are you?');
+  if (has(/\b(i'm|im|i am|i feel) (not (fine|good|ok|okay)|sad|tired|bad|sick|angry|bored|lonely|stressed)\b/)) return say('feel', "I'm sorry. What happened?");
+  if (has(/\b(i'm|im|i am|i feel|am) (fine|good|great|ok|okay|happy|well)\b/)) return say('mood', "I'm glad. What have you been up to?");
+  if (has(/\b(house|home|live|room)\b/)) return say('house', has(/\b(your|you)\b/) ? "I've got a place not far from here. It's small but I like it." : 'Houses, yes. A good one needs a comfy bed and a kitchen. What about yours?');
+  if (has(/\b(job|work|school|study|class|office|career)\b/)) return say('work', has(/\b(your|you|u)\b/) ? job + '. Some days are long.' : 'Work matters. Are you enjoying yours?');
+  if (has(/\b(food|eat|hungry|cook|lunch|dinner|breakfast|drink)\b/)) return say('food', 'My favourite is ' + food + '. What do you like to eat?');
+  if (has(/\b(hobby|fun|free time|football|music|sing|dance|dancing|draw|read|swim|game)\b/)) return say('hobby', 'I really enjoy ' + hobby + '. Do you?');
+  if (has(/\b(family|mother|father|mum|dad|sister|brother|kids|children|married|husband|wife)\b/)) return say('family', FAM.spouse && FAM.spouse.id === r.id ? "We're family now. I love our home." : "My family means a lot to me. I'm not married. Are you close to yours?");
+  if (has(/\b(car|drive|driving|motor)\b/)) return say('car', has(/\b(your|you)\b/) ? 'I sometimes drive to work. Traffic can be awful.' : 'Cars are nice. Just drive carefully.');
+  if (has(/\b(police|thief|steal|crime|gun)\b/)) return say('police', "That worries me. I'd rather stay out of trouble.");
+  if (has(/\b(moon|space|ufo|planet|rocket|nasa|mars)\b/)) return say('space', "Space amazes me. Have you been up there?");
+  if (has(/\b(weather|rain|sun|hot|cold|night|morning|today)\b/)) return say('time', dayLight < 0.25 ? "It's dark out. I like quiet nights." : "It's a good day to be outside.");
+  if (has(/\b(love|like me|miss|cute|beautiful|handsome|pretty|date|kiss)\b/)) return say('love', (FAM.aff[r.id] || 0) > 50 ? 'I like you too. I enjoy being with you.' : "That's sweet, but we're still getting to know each other.");
+  if (has(/\b(sorry)\b/)) return say('sorry', "It's okay.");
+  if (has(/\b(thanks|thank you|thx)\b/)) return say(m.topic, "You're welcome.");
+  if (has(/^ (hi|hey|hello|yo|sup)\b/)) return say('hi', 'Hi' + (m.you ? ' ' + m.you : '') + '.');
+  if (has(/^ (why|how come) /)) return say(m.topic, m.topic === 'food' ? 'I grew up eating it.' : m.topic === 'hobby' ? 'It helps me relax.' : m.topic === 'work' ? 'It pays the bills, and I like the people.' : "I'm not sure. It's just how I feel.");
+  if (has(/^ (yes|yeah|yep|no|nope|me too|ok|okay|sure) $/)) return say(m.topic, m.topic === 'feel' ? "I'm here if you want to talk." : 'I see. Tell me more.');
+  if (m.topic === 'feel') return say('feel', "That sounds hard. I'm listening.");
+  return say('unknown', has(/^ (what|who|where|when|how|do|does|can|is|are) /) ? "I don't know the answer to that one." : "I'm not sure I understand. Can you say it another way?");
 }
