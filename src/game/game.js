@@ -1769,7 +1769,7 @@ function carPhys(c, dt, thr, steer) {
   const pw = (c.type === 'sport' || c.type === 'race') ? 1.3 : (c.type === 'suv' || c.type === 'delivery' || c.type === 'firetruck' || c.type === 'ambulance') ? 0.88 : 1;
   let a = 0;
   // engine: strong from a standstill, fading as the revs climb
-  if (c.gas > 0.01) { const d = c.gasDir || 1, pm = carPowerMul(c), avail = (d > 0 ? 15 * pw * (1 - Math.min(1, vA / (46 * pw))) : 7 * (1 - Math.min(1, vA / 14))) * pm; a += d * c.gas * avail * flat * (0.75 + 0.25 * surf); }
+  if (c.gas > 0.01) { const d = c.gasDir || 1, pm = carPowerMul(c), V = TUNE.top / 3.6, avail = (d > 0 ? Math.max(0, 0.45 + 0.0115 * vA * vA + 11 * (TUNE.pick / 100) * pw * (1 - (vA / V) * (vA / V))) : 7 * (1 - Math.min(1, vA / 14))) * pm; a += d * c.gas * avail * flat * (0.75 + 0.25 * surf); }
   // friction: rolling resistance (much worse on grass), air drag, engine braking when you lift off, brake pedal, handbrake
   a -= sgn * Math.min(vA * eps, (surf === 1 ? 0.45 : 1.7) + 0.0115 * vA * vA + (c.gas < 0.05 ? 0.9 + 0.025 * vA : 0));
   a -= sgn * Math.min(vA * eps, c.brk * 10.5 * surf);
@@ -1780,12 +1780,12 @@ function carPhys(c, dt, thr, steer) {
   const vlOld = vl; vl *= Math.exp(-grip * dt);
   const latAcc = (vl - vlOld) / Math.max(dt, 1e-3);
   // steering: the wheel angle follows your keys, the lock gets smaller with speed, the car turns like a real one (speed / wheelbase * tan(angle)) and the tyres limit how hard it can turn
-  const lock = 0.58 / (1 + (vA / 13) * (vA / 13)), stT = steer * lock, stR = Math.abs(stT) > Math.abs(c.steerA) ? 3.0 : 4.4;
+  const T = TUNE.turn / 100, lock = 0.58 / (1 + (vA / 13) * (vA / 13)) * (0.4 + 0.6 * T), stT = steer * lock, stR = (Math.abs(stT) > Math.abs(c.steerA) ? 3.0 : 4.4) * T;
   c.steerA += Math.max(-stR * dt, Math.min(stR * dt, stT - c.steerA)); c.steerAUse = true;
   const dir = vf >= 0 ? 1 : -1, hbk = hb && vA > 5 ? 1.5 : 1;
   let rate = dir * vA / dm.wb * Math.tan(c.steerA) * hbk * (1 - 0.15 * (c.flats || 0)) * Math.min(1, vA / 1.5);
-  const cap = 9.8 * surf * hbk / Math.max(5, vA); rate = Math.max(-cap, Math.min(cap, rate));
-  c.yawV += (rate - c.yawV) * Math.min(1, dt * 10);
+  const cap = 9.8 * (0.4 + 0.6 * T) * surf * hbk / Math.max(5, vA); rate = Math.max(-cap, Math.min(cap, rate));
+  c.yawV += (rate - c.yawV) * Math.min(1, dt * (2 + 8 * T));
   c.h += c.yawV * dt + (c.pull || 0) * 0.14 * dt * Math.min(1, vA / 8);
   // rebuild world velocity from the NEW heading so the car keeps sliding in the old direction
   const nfx = Math.sin(c.h), nfz = Math.cos(c.h), nrx = Math.cos(c.h), nrz = -Math.sin(c.h);
@@ -2278,6 +2278,30 @@ function renderBoot() {
 }
 function openBoot(c) { bootCar = c; shopOpen = true; for (const k in keys) keys[k] = false; document.exitPointerLock && document.exitPointerLock(); renderBoot(); _bootEl.style.display = 'block'; }
 function closeBoot() { if (!bootCar) return false; const c = bootCar; bootCar = null; _bootEl.style.display = 'none'; shopOpen = false; const I = c.lidI && c.lidI.boot; if (I) I.n = -1; save(); return true; }
+
+// ---------- speedometer and your own driving setup (saved): top speed, pick-up, turning ----------
+const TUNE_PRESETS = { Trailer: { top: 60, pick: 40, turn: 30 }, Normal: { top: 120, pick: 100, turn: 60 }, Sports: { top: 220, pick: 160, turn: 120 } };
+const TUNE = { ...TUNE_PRESETS.Normal };
+try { Object.assign(TUNE, JSON.parse(localStorage.getItem('mw-drive') || '{}')); } catch (e) {}
+const spd = document.createElement('div'), tunePanel = document.createElement('div');
+spd.style.cssText = 'position:fixed;left:50%;top:104px;transform:translateX(-50%);z-index:30;display:none;padding:6px 16px;border-radius:18px;background:#111c;color:#fff;font:700 18px sans-serif;cursor:pointer;white-space:nowrap';
+tunePanel.style.cssText = 'position:fixed;left:50%;top:146px;transform:translateX(-50%);z-index:31;display:none;width:230px;padding:12px;border-radius:14px;background:#111e;color:#fff;font:600 12px sans-serif';
+const TUNE_ROWS = [['top', 'Top speed', 30, 260, ' km/h'], ['pick', 'Pick-up', 25, 200, '%'], ['turn', 'Turning', 20, 150, '%']];
+tunePanel.innerHTML = TUNE_ROWS.map(([k, n, a, b]) => '<label>' + n + ': <b data-v="' + k + '"></b><input type="range" data-k="' + k + '" min="' + a + '" max="' + b + '" step="5" style="width:100%"></label>').join('') +
+  Object.keys(TUNE_PRESETS).map(p => '<button data-p="' + p + '" style="margin:6px 4px 0 0;padding:6px 10px;border:0;border-radius:10px">' + p + '</button>').join('');
+document.body.append(spd, tunePanel);
+function tuneShow() { for (const [k, , , , u] of TUNE_ROWS) { tunePanel.querySelector('[data-k="' + k + '"]').value = TUNE[k]; tunePanel.querySelector('[data-v="' + k + '"]').textContent = TUNE[k] + u; } try { localStorage.setItem('mw-drive', JSON.stringify(TUNE)); } catch (e) {} }
+tunePanel.addEventListener('input', e => { if (e.target.dataset.k) { TUNE[e.target.dataset.k] = +e.target.value; tuneShow(); } });
+tunePanel.addEventListener('change', e => e.target.blur());
+tunePanel.addEventListener('click', e => { const p = e.target.dataset.p; if (p) { Object.assign(TUNE, TUNE_PRESETS[p]); tuneShow(); e.target.blur(); } });
+const tuneToggle = () => { tunePanel.style.display = tunePanel.style.display === 'none' ? 'block' : 'none'; if (document.exitPointerLock) document.exitPointerLock(); tuneShow(); };
+spd.addEventListener('click', tuneToggle);
+addEventListener('keydown', e => { if (e.code === 'KeyO' && inCar && !/TEXTAREA/.test(e.target.tagName) && e.target.type !== 'text') tuneToggle(); });
+function speedoTick() {
+  const c = inCar && !inCar.bike ? inCar : null; spd.style.display = c ? 'block' : 'none';
+  if (!c) { tunePanel.style.display = 'none'; return; }
+  const txt = Math.round(Math.abs(c.speed) * 3.6) + ' km/h  ⚙'; if (spd.textContent !== txt) spd.textContent = txt;
+}
 
 // ---------- HUNGER, FOOD SHOPS (Supermarket + Diner) and MY HOME ----------
 // Hunger drains slowly (about 12 min from full). At 0 it slowly costs health (never kills). Eat at a diner, buy snacks/groceries at a supermarket, or cook at home from the fridge.
@@ -7209,7 +7233,7 @@ ren.setAnimationLoop(now => {
   { const pre = isTouch ? 'Tap DOOR: ' : 'Press E: '; let ht = ''; let carNear = null; if (!inCar) for (const c of cars) if (!c.dead && dist2(c.pos, P.pos) < 5) { carNear = c; break; } if (!inCar && !shopOpen) { if (shopNear()) ht = pre + 'open shop'; else { const u = nearestUse(), sv = u ? null : carServiceTarget(); if (u) ht = pre + USEN[u.f]; else if (sv) ht = pre + carServiceText(sv); else if (carNear) ht = pre + (carNear.bike ? 'get on bike' : 'open door'); else { const cz = nearestCitizen(); if (cz) ht = pre + 'talk to ' + cz.name + ' (' + (cz.label || cz.job) + ')'; } } } if (isTouch) { const cb = $('car'), want = !shopOpen && (inCar || !!ht); const lbl = inCar ? (inCar.bike ? 'OFF' : 'EXIT') : (carNear && !shopNear() && !nearestUse() ? 'DOOR' : 'USE'); if (cb._w !== want) { cb._w = want; cb.style.display = want ? 'flex' : 'none'; } if (cb._l !== lbl) { cb._l = lbl; cb.textContent = lbl; } } if (ht !== hintTxt) { hintTxt = ht; $('hint').textContent = ht; $('hint').style.display = ht ? 'block' : 'none'; } }
   miniT -= dt; if (miniT <= 0) { miniT = 0.066; if (!PL.on) drawMini(); }
   if (inCar) driveCar(dt); else if (enter) updateEnter(dt); else playerStep(dt);
-  ridersTick();
+  ridersTick(); speedoTick();
   updatePlayerModel(dt); if (typeof spaceTick === 'function') spaceTick(dt); carHeatTick(dt); carLidTick(dt); if (typeof hungerTick === 'function') hungerTick(dt); if (typeof homeLifeTick === 'function') homeLifeTick(dt); if (!inCar) engHudHide();
   if (held && mode === 'fight' && !inCar && !A51.fly) shoot();
   for (let i = enemies.length - 1; i >= 0; i--) { if (!enemies[i]) continue; if (enemies[i].dead) enemies.splice(i, 1); else enemyStep(enemies[i], dt); }
