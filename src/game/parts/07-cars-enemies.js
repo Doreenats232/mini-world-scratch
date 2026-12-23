@@ -63,7 +63,7 @@ function mkEnemy(x, z) {
   g.add(legs, torso, head); g.position.set(x, 0, z); scene.add(g);
   const e = { ...mkEnt(x, 0, z, 0.4, 1.95), mesh: g, hp: 60, mat, col, hurt: 0, cd: 0, wa: 0, wt: 0, dead: false };
   [legs, torso, head].forEach(m => { m.userData.enemy = e; enemyMeshes.push(m); });
-  head.userData.head = true; enemies.push(e); attachSoldier(e, [0xcc5555, 0xa070e0, 0x5599cc, 0xc9a24a][Math.floor(Math.random() * 4)]);
+  head.userData.head = true; enemies.push(e); if (!mkEnemy.plain) attachSoldier(e, [0xcc5555, 0xa070e0, 0x5599cc, 0xc9a24a][Math.floor(Math.random() * 4)]);
 }
 function spawnEnemy() {
   if (inSlum(P.pos.x, P.pos.z)) for (let t = 0; t < 6; t++) { const v = Math.random() < 0.5, ln = Math.round((v ? P.pos.x : P.pos.z) / 50 - 0.5) * 50 + 25, a = (v ? P.pos.z : P.pos.x) + (Math.random() - 0.5) * 160, x = v ? ln : a, z = v ? a : ln; if (Math.hypot(x - P.pos.x, z - P.pos.z) < 25 || !inSlum(x, z)) continue; mkEnemy(x, z); return; }
@@ -82,6 +82,7 @@ function damageEnemy(e, n, quiet) {
 function enemyStep(e, dt) {
   if (e.arrested) { e.mesh.position.copy(e.pos); return; }
   if (stunned(e, dt)) return;
+  if (e.thug) return thugStep(e, dt);
   let T = inCar ? inCar.pos : P.pos, npc = null;
   const dp = dist2(T, e.pos);
   if (dp > 14 && !net.client) { let bd = 10; for (const n of npcs) { const d = dist2(n.pos, e.pos); if (d < bd) { bd = d; npc = n; } } if (npc) T = npc.pos; }

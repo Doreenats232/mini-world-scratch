@@ -1612,7 +1612,7 @@ function mkEnemy(x, z) {
   g.add(legs, torso, head); g.position.set(x, 0, z); scene.add(g);
   const e = { ...mkEnt(x, 0, z, 0.4, 1.95), mesh: g, hp: 60, mat, col, hurt: 0, cd: 0, wa: 0, wt: 0, dead: false };
   [legs, torso, head].forEach(m => { m.userData.enemy = e; enemyMeshes.push(m); });
-  head.userData.head = true; enemies.push(e); attachSoldier(e, [0xcc5555, 0xa070e0, 0x5599cc, 0xc9a24a][Math.floor(Math.random() * 4)]);
+  head.userData.head = true; enemies.push(e); if (!mkEnemy.plain) attachSoldier(e, [0xcc5555, 0xa070e0, 0x5599cc, 0xc9a24a][Math.floor(Math.random() * 4)]);
 }
 function spawnEnemy() {
   if (inSlum(P.pos.x, P.pos.z)) for (let t = 0; t < 6; t++) { const v = Math.random() < 0.5, ln = Math.round((v ? P.pos.x : P.pos.z) / 50 - 0.5) * 50 + 25, a = (v ? P.pos.z : P.pos.x) + (Math.random() - 0.5) * 160, x = v ? ln : a, z = v ? a : ln; if (Math.hypot(x - P.pos.x, z - P.pos.z) < 25 || !inSlum(x, z)) continue; mkEnemy(x, z); return; }
@@ -1631,6 +1631,7 @@ function damageEnemy(e, n, quiet) {
 function enemyStep(e, dt) {
   if (e.arrested) { e.mesh.position.copy(e.pos); return; }
   if (stunned(e, dt)) return;
+  if (e.thug) return thugStep(e, dt);
   let T = inCar ? inCar.pos : P.pos, npc = null;
   const dp = dist2(T, e.pos);
   if (dp > 14 && !net.client) { let bd = 10; for (const n of npcs) { const d = dist2(n.pos, e.pos); if (d < bd) { bd = d; npc = n; } } if (npc) T = npc.pos; }
@@ -6492,6 +6493,59 @@ function nightjarTick(dt) {
 addEventListener('keydown', ev => { if (ev.code !== 'KeyJ' || MW.paused || /INPUT|TEXTAREA/.test(ev.target && ev.target.tagName)) return; if (ev.shiftKey && NJ.base) { P.pos.set(NJ.base.x, 1, NJ.base.z + 8); msg('🦉 You found the hidden base', 2600); return; } NJ.call = !NJ.call; NJ.on = false; msg(NJ.call ? '🌙 Nightjar is with you' : 'Nightjar slips back into the dark', 2600); });
 MW.nightjar = NJ;
 
+// ---------- THUGS (chunk 5): five kinds of street gang members; most cause trouble by day, a few at night ----------
+const THUGS = { list: [], t: 0, say: 0, n: 0 };
+const THUG_KINDS = ['thug', 'ninja', 'panga', 'chain', 'gunner'];
+const THUG_NAME = { thug: 'A thug', ninja: 'A ninja', panga: 'A panga gangster', chain: 'A chain fighter', gunner: 'A gunman' };
+function thugLook(kind) {
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const H = mkHuman({ role: 'thug', skin: pick([0xf1c8a5, 0xc68e5e, 0x8d5a3b, 0x6b4028]), shirt: kind === 'ninja' ? 0x111111 : pick([0x7a1f2b, 0x2f4f3a, 0x333640, 0x8a5a14]), pants: kind === 'ninja' ? 0x111111 : pick([0x222222, 0x2c3347, 0x4a4036]), hair: 0x15100c });
+  const box = (p, w, h, d, c, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), HMt(c)); m.position.set(x, y, z); p.add(m); return m; };
+  const elbowR = H.aR.children.find(c => c.isGroup) || H.aR, w = new THREE.Group(); w.position.set(0, -0.36, 0.05); elbowR.add(w);
+  box(H.g, 0.45, 0.09, 0.45, 0xa01822, 0, 1.95, 0);                       // red bandana
+  if (kind !== 'ninja') for (const a of [H.aL, H.aR]) [-0.08, -0.16, -0.24].forEach((y, i) => { box(a.children.find(c => c.isGroup) || a, 0.17, 0.03, 0.17, 0x16564f, 0, y, 0).rotation.z = i % 2 ? 0.4 : -0.4; });   // tattoos
+  if (kind === 'ninja') { box(H.g, 0.45, 0.17, 0.45, 0x111111, 0, 1.68, 0); box(w, 0.04, 0.95, 0.08, 0xcfd6e0, 0, -0.5, 0); }
+  if (kind === 'panga') { box(w, 0.04, 0.45, 0.14, 0xcfd6e0, 0, -0.28, 0); box(w, 0.04, 0.26, 0.2, 0xcfd6e0, 0, -0.6, 0.03); }
+  if (kind === 'chain') for (let i = 0; i < 9; i++) box(w, 0.07, 0.09, 0.03, 0x8d96a5, 0, -i * 0.1, 0).rotation.y = i % 2 * 1.57;
+  if (kind === 'gunner') { box(w, 0.09, 0.32, 0.12, 0x111111, 0, -0.12, 0); box(w, 0.08, 0.09, 0.18, 0x111111, 0, 0.02, -0.1); }
+  return H;
+}
+function spawnThug(x, z, kind = THUG_KINDS[THUGS.n++ % 5]) {
+  mkEnemy.plain = true; mkEnemy(x, z); mkEnemy.plain = false;
+  const e = enemies[enemies.length - 1]; e.mesh.children.forEach(m => m.visible = false);   // the old blocks stay as the hit box
+  const H = thugLook(kind); e.mesh.add(H.g);
+  Object.assign(e, { thug: kind, H, hp: kind === 'gunner' ? 60 : 90, ph: 0, angry: 0, tx: x, tz: z, cd: 1, swing: 0 });
+  THUGS.list.push(e); return e;
+}
+function thugVictim(e) { let best = null, d = 16; for (const c of citizens) { const p = c.pos || (c.g && c.g.position) || (c.mesh && c.mesh.position); if (!p || Math.abs(p.y - e.pos.y) > 2) continue; const q = dist2(p, e.pos); if (q < d) { d = q; best = p; } } return best; }
+function thugStep(e, dt) {   // called from enemyStep for thugs only
+  const you = inCar ? null : P.pos, dp = you ? dist2(you, e.pos) : 1e9, ninja = e.thug === 'ninja', gun = e.thug === 'gunner';
+  if (e.hp < (gun ? 60 : 90)) e.angry = 12; e.angry = Math.max(0, e.angry - dt); e.cd -= dt; e.swing = Math.max(0, e.swing - dt);
+  const onYou = you && (dp < 3 || (e.angry > 0 && dp < 25)), victim = onYou ? you : thugVictim(e);
+  if (!victim && dist2({ x: e.tx, z: e.tz }, e.pos) < 2) { e.tx = e.pos.x + (Math.random() - 0.5) * 40; e.tz = e.pos.z + (Math.random() - 0.5) * 40; }
+  const tx = victim ? victim.x : e.tx, tz = victim ? victim.z : e.tz, dx = tx - e.pos.x, dz = tz - e.pos.z, d = Math.hypot(dx, dz) || 1;
+  const reach = gun ? 9 : e.thug === 'chain' ? 2.4 : 1.6, sp = d > reach ? (onYou ? (ninja ? 5.5 : 3.8) : 1.8) : 0;
+  const ox = e.pos.x, oz = e.pos.z; phys(e, dx / d * sp, dz / d * sp, dt);
+  const moved = Math.hypot(e.pos.x - ox, e.pos.z - oz); if (sp && moved < sp * dt * 0.3) { if (e.ground) e.vel.y = ninja ? 11 : 7; if (!victim) e.tx = e.pos.x - dx, e.tz = e.pos.z - dz; }
+  if (victim && d <= reach + 0.2 && e.cd <= 0) {
+    e.cd = gun ? 2.2 : 1.4; e.swing = 0.45;
+    if (onYou) { if (!gun || Math.random() < 0.5) { P.hp = Math.max(1, P.hp - (gun ? 9 : e.thug === 'panga' ? 8 : 5)); hud(); } sfxAt(e.pos, 'hit'); }
+    else if (dp < 30 && THUGS.say <= 0) { msg(THUG_NAME[e.thug] + ' is causing trouble nearby!', 2200); THUGS.say = 20; }
+  }
+  e.ph += dt * (sp > 3 ? 11 : 7); const s = sp ? Math.sin(e.ph) * 0.7 : 0, H = e.H, sw = e.swing > 0 ? Math.sin(e.swing / 0.45 * Math.PI) : 0;
+  H.lL.rotation.x = s; H.lR.rotation.x = -s; H.aL.rotation.x = -s; H.aR.rotation.x = gun && victim && d <= reach + 1 ? -1.57 : sw ? -2.4 * sw : s;
+  e.mesh.position.copy(e.pos); if (d > 0.3) e.mesh.rotation.y = Math.atan2(dx, dz);
+}
+function thugsTick(dt) {
+  THUGS.say -= dt; THUGS.t -= dt; if (THUGS.t > 0 || (PL.on && PL.id !== 'harbor')) return; THUGS.t = 3;
+  THUGS.list = THUGS.list.filter(e => !e.dead && enemies.includes(e));
+  for (const e of THUGS.list.slice()) if (dist2(e.pos, P.pos) > 170) { scene.remove(e.mesh); e.mesh.children.forEach(m => { const i = enemyMeshes.indexOf(m); if (i >= 0) enemyMeshes.splice(i, 1); }); enemies.splice(enemies.indexOf(e), 1); THUGS.list.splice(THUGS.list.indexOf(e), 1); }
+  const want = dayLight > 0.5 ? 8 : 3; if (THUGS.list.length >= want) return;
+  for (let t = 0; t < 10; t++) { const v = Math.random() < 0.5, k = Math.round((v ? P.pos.x : P.pos.z) / 50 - 0.5) + Math.floor(Math.random() * 3) - 1, a = (v ? P.pos.z : P.pos.x) + (Math.random() - 0.5) * 140, x = v ? k * 50 + 25 : a, z = v ? a : k * 50 + 25;
+    if (Math.hypot(x - P.pos.x, z - P.pos.z) > 28) { spawnThug(x, z); break; } }
+}
+MW.thugs = THUGS; MW.spawnThug = spawnThug;
+
 // ---------- distance culling: hides whole top-level scene objects that are far away (small props sooner than big buildings), so draw calls stay low ----------
 const _cBox = new THREE.Box3(), _cSph = new THREE.Sphere(), CULL = { t: 0, n: 0, hid: 0 };
 function cullInfo(c) {
@@ -7739,7 +7793,7 @@ ren.setAnimationLoop(now => {
   }
   const _t0 = performance.now(); PERF.fr = now - last; const dt = Math.min((now - last) / 1000, 0.05); last = now; clock += dt; cool -= dt; if (typeof adminTick === 'function') adminTick(dt);
   cityT -= dt; if (cityT <= 0) { cityT = 0.3; updateCity(); } cullTick(dt); if (typeof glbFrameTick === 'function') glbFrameTick(dt);
-  updateSky(dt); nightjarTick(dt); updateUse(dt); elevTick(dt); carFxTick(dt); fxTick(dt); gpsTick(dt); if (!PL.on) { updateCitizens(dt); instLife(dt); policeTick(dt); bankTick(dt); prisonTick(dt); updateResidents(dt); updateTraffic(dt); } updateViewmodel(dt); updateFx(dt); updateCarFx(dt); updateSoldiers(dt);
+  updateSky(dt); nightjarTick(dt); thugsTick(dt); updateUse(dt); elevTick(dt); carFxTick(dt); fxTick(dt); gpsTick(dt); if (!PL.on) { updateCitizens(dt); instLife(dt); policeTick(dt); bankTick(dt); prisonTick(dt); updateResidents(dt); updateTraffic(dt); } updateViewmodel(dt); updateFx(dt); updateCarFx(dt); updateSoldiers(dt);
   { const pre = isTouch ? 'Tap DOOR: ' : 'Press E: '; let ht = ''; let carNear = null; if (!inCar) for (const c of cars) if (!c.dead && dist2(c.pos, P.pos) < 5) { carNear = c; break; } if (!inCar && !shopOpen) { if (shopNear()) ht = pre + 'open shop'; else { const u = nearestUse(), sv = u ? null : carServiceTarget(); if (u) ht = pre + USEN[u.f]; else if (sv) ht = pre + carServiceText(sv); else if (carNear) ht = pre + (carNear.bike ? 'get on bike' : 'open door'); else { const cz = nearestCitizen(); if (cz) ht = pre + 'talk to ' + cz.name + ' (' + (cz.label || cz.job) + ')'; } } } if (isTouch) { const cb = $('car'), want = !shopOpen && (inCar || !!ht); const lbl = inCar ? (inCar.bike ? 'OFF' : 'EXIT') : (carNear && !shopNear() && !nearestUse() ? 'DOOR' : 'USE'); if (cb._w !== want) { cb._w = want; cb.style.display = want ? 'flex' : 'none'; } if (cb._l !== lbl) { cb._l = lbl; cb.textContent = lbl; } } if (ht !== hintTxt) { hintTxt = ht; $('hint').textContent = ht; $('hint').style.display = ht ? 'block' : 'none'; } }
   miniT -= dt; if (miniT <= 0) { miniT = 0.066; if (!PL.on) drawMini(); }
   if (SLEEP.on) sleepTick(dt); else if (inCar) driveCar(dt); else if (enter) updateEnter(dt); else playerStep(dt);
