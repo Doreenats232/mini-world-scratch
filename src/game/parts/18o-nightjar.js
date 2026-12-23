@@ -129,6 +129,7 @@ function nightjarTick(dt) {
   if (mode === 'called') { NJ.tx = P.pos.x + 2; NJ.tz = P.pos.z + 1; }
   else if (mode === 'home') { NJ.tx = NJ.base.x; NJ.tz = NJ.base.z - 1; if (dist2(e.pos, NJ.base) < 6) NJ.hp = Math.min(300, NJ.hp + dt * 6); }
   else if (Math.hypot(NJ.tx - e.pos.x, NJ.tz - e.pos.z) < 2) { const c = dist2(P.pos, NJ.base) > 80 ? P.pos : { x: 0, z: 0 }; NJ.tx = c.x + (Math.random() - 0.5) * 80; NJ.tz = c.z + (Math.random() - 0.5) * 80; }
+  if (njHunt(dt, J, mode)) return;
   if (njRoof(dt, J, mode)) return;
   const dx = NJ.tx - e.pos.x, dz = NJ.tz - e.pos.z, d = Math.hypot(dx, dz), sp = NJ.act || d < 1.6 ? 0 : d > 40 ? 14 : d > 7 ? 6 : 2.6;
   if (sp) NJ.yaw = Math.atan2(dx, dz);

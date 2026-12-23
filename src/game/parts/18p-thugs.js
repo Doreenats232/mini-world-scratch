@@ -24,6 +24,7 @@ function spawnThug(x, z, kind = THUG_KINDS[THUGS.n++ % 5]) {
 }
 function thugVictim(e) { let best = null, d = 16; for (const c of citizens) { const p = c.pos || (c.g && c.g.position) || (c.mesh && c.mesh.position); if (!p || Math.abs(p.y - e.pos.y) > 2) continue; const q = dist2(p, e.pos); if (q < d) { d = q; best = p; } } return best; }
 function thugStep(e, dt) {   // called from enemyStep for thugs only
+  if (e.tied) return;
   const you = inCar ? null : P.pos, dp = you ? dist2(you, e.pos) : 1e9, ninja = e.thug === 'ninja', gun = e.thug === 'gunner';
   if (e.hp < (gun ? 60 : 90)) e.angry = 12; e.angry = Math.max(0, e.angry - dt); e.cd -= dt; e.swing = Math.max(0, e.swing - dt);
   const onYou = you && (dp < 3 || (e.angry > 0 && dp < 25)), victim = onYou ? you : thugVictim(e);
@@ -44,8 +45,8 @@ function thugStep(e, dt) {   // called from enemyStep for thugs only
 function thugsTick(dt) {
   THUGS.say -= dt; THUGS.t -= dt; if (THUGS.t > 0 || (PL.on && PL.id !== 'harbor')) return; THUGS.t = 3;
   THUGS.list = THUGS.list.filter(e => !e.dead && enemies.includes(e));
-  for (const e of THUGS.list.slice()) if (dist2(e.pos, P.pos) > 170) { scene.remove(e.mesh); e.mesh.children.forEach(m => { const i = enemyMeshes.indexOf(m); if (i >= 0) enemyMeshes.splice(i, 1); }); enemies.splice(enemies.indexOf(e), 1); THUGS.list.splice(THUGS.list.indexOf(e), 1); }
-  const want = dayLight > 0.5 ? 8 : 3; if (THUGS.list.length >= want) return;
+  for (const e of THUGS.list.slice()) if (!e.tied && dist2(e.pos, P.pos) > 170) { scene.remove(e.mesh); e.mesh.children.forEach(m => { const i = enemyMeshes.indexOf(m); if (i >= 0) enemyMeshes.splice(i, 1); }); enemies.splice(enemies.indexOf(e), 1); THUGS.list.splice(THUGS.list.indexOf(e), 1); }
+  const want = dayLight > 0.5 ? 8 : 3; if (THUGS.list.filter(e => !e.tied).length >= want) return;
   for (let t = 0; t < 10; t++) { const v = Math.random() < 0.5, k = Math.round((v ? P.pos.x : P.pos.z) / 50 - 0.5) + Math.floor(Math.random() * 3) - 1, a = (v ? P.pos.z : P.pos.x) + (Math.random() - 0.5) * 140, x = v ? k * 50 + 25 : a, z = v ? a : k * 50 + 25;
     if (Math.hypot(x - P.pos.x, z - P.pos.z) > 28) { spawnThug(x, z); break; } }
 }
