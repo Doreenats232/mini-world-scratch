@@ -2709,14 +2709,13 @@ function applyAI(j) {
   for (const o of arr) {
     const n = npcs.find(x => x.id === String(o.id || o.name || '').toLowerCase());
     if (!n) continue;
-    if (o.thought) logLine('💭 ' + n.name + ': ' + String(o.thought).slice(0, 260), 'th');
     if (o.say) say(n, o.say);
     if (o.task) { n.queue = []; setTask(n, o.task); }
     if (Array.isArray(o.then)) n.queue = o.then.filter(x => x && x.type).slice(0, 4);
   }
 }
 async function callAI(m) {
-  aiBusy = true; aiIsChat = !!m; lastAI = performance.now(); setStat('AI: thinking…', '#ffe066');
+  aiBusy = true; aiIsChat = !!m; lastAI = performance.now();
   try {
     const raw = await relay(stateJSON(m)), j = parseAI(raw);
     if (!j) {
@@ -2783,7 +2782,7 @@ function playerSay(text, who = 'You') {
   logLine(who + ': ' + text, 'me');
   if (!mt) { const c = citizens.find(x => x.res && !x.dead && Math.hypot(x.pos.x - P.pos.x, x.pos.z - P.pos.z) < 6); if (c && brainTry(c.res, text, true)) return; }
   const m = { to, text: mt ? text.slice(mt[0].length) || text : text };
-  if (!REL.key || aiFail >= 3) fallbackChat(m); else { pendingMsg = m; const tn = npcs.find(x => x.id === m.to) || nearestNpc(P.pos); tn.bub.textContent = '💭 …'; tn.bubT = 40; const id = ++chatSeq; chatWaiting = id; setTimeout(() => { if (chatWaiting === id) { chatWaiting = 0; if (pendingMsg === m) pendingMsg = null; logLine('⏳ The AI is slow right now, answering with my simple brain.', 'ev'); fallbackChat(m); } }, 40000); }
+  if (!REL.key || aiFail >= 3) fallbackChat(m); else { pendingMsg = m; const tn = npcs.find(x => x.id === m.to) || nearestNpc(P.pos); const id = ++chatSeq; chatWaiting = id; setTimeout(() => { if (chatWaiting === id) { chatWaiting = 0; if (pendingMsg === m) pendingMsg = null; logLine('⏳ The AI is slow right now, answering with my simple brain.', 'ev'); fallbackChat(m); } }, 40000); }
 }
 
 
