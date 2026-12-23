@@ -6364,6 +6364,9 @@ function njCape(J, dt) {
     if (fresh || i < CW) { pts[i] = home(i); if (fresh) was[i] = pts[i].clone(); continue; }
     const v = pts[i].clone().sub(was[i]).multiplyScalar(0.93); was[i].copy(pts[i]); pts[i].add(v); pts[i].y -= 7 * dt * dt;
   }
+  if (NJ.gliding) { const fx = Math.sin(NJ.yaw), fz = Math.cos(NJ.yaw); for (let i = CW; i < CW * CH; i++) { const k = Math.floor(i / CW) / (CH - 1), s = (i % CW / (CW - 1) - 0.5) * (0.5 + k * 2.6), back2 = k * 1.7, wave = Math.sin(NJ.t * 9 - k * 5) * 0.08 * k;
+      const goal = new V3(top.x + fz * s - fx * back2, top.y - k * 0.35 + wave, top.z - fx * s - fz * back2); pts[i].lerp(goal, Math.min(1, dt * 14)); was[i].copy(pts[i]); }
+    for (let i = 0; i < CW * CH; i++) pos.setXYZ(i, pts[i].x, pts[i].y, pts[i].z); pos.needsUpdate = true; J.geo.computeVertexNormals(); return; }
   const tie = (a, b, len, pin) => { const d = pts[b].clone().sub(pts[a]), l = d.length() || 1; d.multiplyScalar((l - len) / l / (pin ? 1 : 2)); if (!pin) pts[a].add(d); pts[b].sub(d); };
   for (let n = 0; n < 4; n++) for (let i = 0; i < CW * CH; i++) { const k = Math.floor(i / CW) / (CH - 1); if (i >= CW && i % CW < CW - 1) tie(i, i + 1, (0.76 + k * 0.7) / (CW - 1) * 0.68); if (i < CW * (CH - 1)) tie(i, i + CW, 2.5 / (CH - 1) * 0.68, i < CW); }
   for (let i = CW; i < CW * CH; i++) {   // keep the cloth behind his back and above the ground
@@ -6395,6 +6398,54 @@ function njBaseBuild() {
 }
 const njNight = () => dayLight < 0.3 && !(dayT > 0.17 && dayT < 0.5);   // heads home before dawn breaks
 function njAwake() { return true; }
+// ---------- rooftops: chain up a wall, crouch and watch, glide on the cape to the next roof ----------
+const njRoofAt = (x, z) => { let h = 0; for (const b of buildings) if (Math.abs(x - b.x) < b.w / 2 + 0.4 && Math.abs(z - b.z) < b.d / 2 + 0.4) h = Math.max(h, b.h); return h; };
+function njWall(b, p) {   // the point on the ground just outside the wall nearest to him
+  const hw = b.w / 2 + 0.9, hd = b.d / 2 + 0.9, dx = p.x - b.x, dz = p.z - b.z;
+  return Math.abs(dx) / hw > Math.abs(dz) / hd ? { x: b.x + Math.sign(dx || 1) * hw, z: b.z + Math.max(-b.d / 2, Math.min(b.d / 2, dz)) } : { x: b.x + Math.max(-b.w / 2, Math.min(b.w / 2, dx)), z: b.z + Math.sign(dz || 1) * hd };
+}
+function njPick(from, near, not) { const list = buildings.filter(b => b !== not && b.h >= 9 && Math.hypot(b.x - from.x, b.z - from.z) < near); return list.length ? list[Math.floor(Math.random() * list.length)] : null; }
+function njClimb(b) { const w = njWall(b, NJ.e.pos); NJ.r = { s: 'run', b, x: w.x, z: w.z, t: 0 }; }
+function njGlide(x, y, z, b) { const p = NJ.e.pos, d = Math.hypot(x - p.x, z - p.z); NJ.r = { s: 'glide', b, x0: p.x, y0: p.y, z0: p.z, x, y, z, u: 0, T: Math.max(1.2, d / 13) }; NJ.yaw = Math.atan2(x - p.x, z - p.z); NJ.act = null; }
+function njChain(J, top) {
+  if (!J.links) { const m = new THREE.MeshLambertMaterial({ color: 0x9aa3b2 }); J.links = []; for (let i = 0; i < 60; i++) { const o = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.3, 0.07), m); scene.add(o); J.links.push(o); } }
+  const p = NJ.e.pos, len = top ? Math.hypot(top.x - p.x, top.y - p.y - 1.6, top.z - p.z) : 0, n = Math.min(60, Math.ceil(len / 0.36));
+  J.links.forEach((o, i) => { o.visible = i < n; if (!o.visible) return; const k = (i + 0.5) / n; o.position.set(p.x + (top.x - p.x) * k, p.y + 1.6 + (top.y - p.y - 1.6) * k, p.z + (top.z - p.z) * k); o.rotation.y = i % 2 * 1.57; });
+}
+function njPose(J, T, lean, dt, hipY = 1.75) {
+  const k = Math.min(1, dt * 12);
+  for (const n of ['spine', 'head', 'shL', 'shR', 'elL', 'elR', 'hpL', 'hpR', 'knL', 'knR']) { const r = J[n].rotation, a = T[n] || [0, 0, 0]; r.x += (a[0] - r.x) * k; r.y += (a[1] - r.y) * k; r.z += (a[2] - r.z) * k; }
+  J.hips.position.y = hipY; J.hips.rotation.set(lean, 0, 0); J.g.position.copy(NJ.e.pos); J.g.rotation.y = NJ.yaw; njCape(J, Math.min(dt, 0.025));
+}
+function njRoof(dt, J, mode) {   // returns true while he is off the ground on his own path
+  let r = NJ.r; const e = NJ.e, p = e.pos; NJ.gliding = false;
+  if (mode === 'called') { NJ.r = null; njChain(J); return false; }
+  if (!r) { if (mode === 'patrol' && (NJ.roofT = (NJ.roofT ?? 4) - dt) <= 0 && e.ground) { const b = njPick(p, 90); NJ.roofT = 8; if (b) njClimb(b); } return false; }
+  if (r.s === 'run') { if (mode !== 'patrol') { NJ.r = null; return false; } NJ.tx = r.x; NJ.tz = r.z; r.t += dt; if (Math.hypot(r.x - p.x, r.z - p.z) < 2) { r.s = 'climb'; r.x = p.x; r.z = p.z; e.vel.set(0, 0, 0); NJ.act = null; } else if (r.t > 20) NJ.r = null; return false; }
+  const b = r.b;
+  if (r.s === 'climb') {
+    p.y += 9 * dt; NJ.yaw = Math.atan2(b.x - p.x, b.z - p.z); njChain(J, { x: p.x, y: b.h + 0.4, z: p.z });
+    const s = Math.sin(p.y * 3); njPose(J, { shL: [-2.7 - s * 0.3, 0, -0.1], shR: [-2.7 + s * 0.3, 0, 0.1], elL: [-0.3 - Math.max(0, s), 0, 0], elR: [-0.3 - Math.max(0, -s), 0, 0], hpL: [-0.7 - s * 0.6, 0, 0], hpR: [-0.7 + s * 0.6, 0, 0], knL: [1.2, 0, 0], knR: [1.2, 0, 0] }, 0.1, dt);
+    if (p.y >= b.h + 0.2) { njChain(J); p.set(p.x + Math.sin(NJ.yaw) * 1.8, b.h, p.z + Math.cos(NJ.yaw) * 1.8); NJ.r = { s: 'perch', b, t: 2 + Math.random() * 2 }; }
+    return true;
+  }
+  if (r.s === 'perch') {
+    r.t -= dt; njPose(J, { spine: [0.45, 0, 0], head: [-0.2, Math.sin(NJ.t * 1.2) * 0.8, 0], hpL: [-1.6, 0, 0], hpR: [-0.3, 0, 0], knL: [1.7, 0, 0], knR: [1.9, 0, 0], shL: [-0.8, 0, 0.1], shR: [-0.2, 0, -0.2] }, 0, dt, 0.95);
+    if (r.t <= 0) {
+      const next = mode === 'patrol' ? njPick(p, 80, b) : null;
+      if (next && next.h <= p.y + 3) njGlide(next.x, next.h, next.z, next);
+      else { const goal = next || (mode === 'home' ? NJ.base : { x: 0, z: 0 }), dx = goal.x - p.x, dz = goal.z - p.z, d = Math.hypot(dx, dz) || 1, go = Math.min(d, Math.max(18, p.y * 1.6)), x = p.x + dx / d * go, z = p.z + dz / d * go; njGlide(x, njRoofAt(x, z), z, null); }
+    }
+    return true;
+  }
+  // glide: an arc that always stays above any roof in the way
+  NJ.gliding = true; r.u = Math.min(1, r.u + dt / r.T); const u = r.u, x = r.x0 + (r.x - r.x0) * u, z = r.z0 + (r.z - r.z0) * u;
+  let y = r.y0 + (r.y - r.y0) * u + Math.sin(Math.PI * u) * 3; const roof = njRoofAt(x, z); if (roof + 0.6 > y && u < 0.97) y = Math.min(roof + 0.6, p.y + 30 * dt);
+  p.set(x, y, z);
+  njPose(J, { shL: [-0.2, 0, 1.5], shR: [-0.2, 0, -1.5], hpL: [0.15, 0, 0.1], hpR: [0.15, 0, -0.1], knL: [0.3, 0, 0], knR: [0.3, 0, 0], head: [-0.7, 0, 0] }, Math.sin(Math.PI * u) * 1.1, dt);
+  if (u >= 1) { p.y = r.y; e.vel.set(0, 0, 0); NJ.r = r.y > 2 ? { s: 'perch', b: r.b || { h: r.y }, t: 1.5 } : null; NJ.gliding = false; }
+  return true;
+}
 function nightjarTick(dt) {
   const e = NJ.e, want = njAwake();
   if (!NJ.base) { njBaseBuild(); e.pos.set(NJ.base.x, 0.2, NJ.base.z + 1); NJ.hp = 300; }
@@ -6408,12 +6459,13 @@ function nightjarTick(dt) {
   if (mode === 'called') { NJ.tx = P.pos.x + 2; NJ.tz = P.pos.z + 1; }
   else if (mode === 'home') { NJ.tx = NJ.base.x; NJ.tz = NJ.base.z - 1; if (dist2(e.pos, NJ.base) < 6) NJ.hp = Math.min(300, NJ.hp + dt * 6); }
   else if (Math.hypot(NJ.tx - e.pos.x, NJ.tz - e.pos.z) < 2) { const c = dist2(P.pos, NJ.base) > 80 ? P.pos : { x: 0, z: 0 }; NJ.tx = c.x + (Math.random() - 0.5) * 80; NJ.tz = c.z + (Math.random() - 0.5) * 80; }
+  if (njRoof(dt, J, mode)) return;
   const dx = NJ.tx - e.pos.x, dz = NJ.tz - e.pos.z, d = Math.hypot(dx, dz), sp = NJ.act || d < 1.6 ? 0 : d > 40 ? 14 : d > 7 ? 6 : 2.6;
   if (sp) NJ.yaw = Math.atan2(dx, dz);
   const ox = e.pos.x, oz = e.pos.z; phys(e, sp ? dx / d * sp : 0, sp ? dz / d * sp : 0, dt);
   const moved = Math.hypot(e.pos.x - ox, e.pos.z - oz);
   // blocked: leap higher and higher; if a wall still holds him, carry him past it (real climbing comes in chunk 4)
-  if (sp && moved < sp * dt * 0.3) { NJ.stuck = (NJ.stuck || 0) + dt; if (e.ground) e.vel.y = NJ.stuck > 0.8 ? 17 : 9; if (NJ.stuck > 3) { e.pos.x += dx / d * 8; e.pos.z += dz / d * 8; e.pos.y = 25; NJ.stuck = 0; J.last = null; } } else if (sp) NJ.stuck = Math.max(0, (NJ.stuck || 0) - dt);
+  if (sp && moved < sp * dt * 0.3) { NJ.stuck = (NJ.stuck || 0) + dt; if (e.ground) e.vel.y = 9; if (NJ.stuck > 0.6 && mode !== 'called') { const ax = e.pos.x + dx / d * 2, az = e.pos.z + dz / d * 2, w = buildings.find(b => Math.abs(ax - b.x) < b.w / 2 + 0.5 && Math.abs(az - b.z) < b.d / 2 + 0.5); if (w) { njClimb(w); NJ.r.s = 'climb'; NJ.r.x = e.pos.x; NJ.r.z = e.pos.z; NJ.stuck = 0; } } if (NJ.stuck > 3) { e.pos.x += dx / d * 8; e.pos.z += dz / d * 8; e.pos.y = 25; NJ.stuck = 0; J.last = null; } } else if (sp) NJ.stuck = Math.max(0, (NJ.stuck || 0) - dt);
   NJ.next -= dt; if (!NJ.act && !sp && e.ground && NJ.next <= 0) { NJ.act = { k: NJ_ACTS[Math.floor(Math.random() * 4)], u: 0 }; NJ.next = 5 + Math.random() * 6; }
   // pose
   const T = {}, set = (n, x, y = 0, z = 0) => { T[n] = [x, y, z]; };
