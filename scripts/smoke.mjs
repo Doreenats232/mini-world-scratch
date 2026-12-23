@@ -420,4 +420,5 @@ step('cars: bonnet + boot only where a car has them, storage, overheating, water
   for (let i = 0; i < 4 && (sedan.fireT > 0 || sedan.engDead || sedan.cool < 1 || sedan.temp > 60); i++) { api.toggleCar(); frames(3); }
   if (sedan.fireT > 0) throw new Error('fire not put out'); if (sedan.engDead) throw new Error('engine not repaired'); if (sedan.temp > 100) throw new Error('did not cool: ' + sedan.temp.toFixed(0));
   api.setTpv(true); });
+step('Nightjar: called with J, stands on the ground, patrols at night, no errors', () => { const n = W.__MW.nightjar; n.call = true; frames(400); if (!n.on || !n.g) throw new Error('did not appear'); if (!isFinite(n.e.pos.x + n.e.pos.y + n.e.pos.z)) throw new Error('bad position'); n.call = false; api.setDayT(0); frames(600); if (!n.on) throw new Error('not out at night'); api.setDayT(0.45); frames(5); if (n.on) throw new Error('still out by day'); });
 console.log(fails ? `\n${fails} SMOKE CHECK(S) FAILED` : '\nSMOKE TEST PASSED'); process.exit(fails ? 1 : 0);
