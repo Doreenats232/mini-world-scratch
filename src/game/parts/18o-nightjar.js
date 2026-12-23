@@ -44,22 +44,46 @@ function njCape(J, dt) {
   pos.needsUpdate = true; J.geo.computeVertexNormals();
 }
 const NJ_ACTS = ['backflip', 'front flip', 'side flip', 'combo'];
-function njAwake() { return NJ.call || dayLight < 0.3; }
+// secret base: a hidden bunker far from everyone, on the first clear patch of ground found
+function njBaseSpot() {
+  for (const [x, z] of [[-430, 430], [430, 430], [-430, -430], [520, 300], [-520, 200], [300, 560]]) {
+    let clear = true; for (const b of solids.values()) if (b.max.x > x - 12 && b.min.x < x + 12 && b.max.z > z - 12 && b.min.z < z + 12 && b.max.y > 0.5) { clear = false; break; }
+    if (clear) return { x, z };
+  }
+  return { x: -430, z: 430 };
+}
+function njBaseBuild() {
+  const b = NJ.base = njBaseSpot(), g = new THREE.Group(), M = c => new THREE.MeshLambertMaterial({ color: c });
+  const add = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); };
+  const rock = M(0x4a4f57), dark = M(0x1b1f2b), gold = M(0xe0a526);
+  add(14, 0.1, 12, dark, 0, 0.06, 0); add(14, 4, 1, rock, 0, 2, -6); add(1, 4, 8, rock, -7, 2, -2); add(1, 4, 8, rock, 7, 2, -2); add(15, 0.6, 8, rock, 0, 4.3, -2);   // cave-like shell, open front
+  add(2.4, 0.5, 1.1, M(0xd8dee8), -4, 0.35, -4); add(0.7, 0.2, 1, M(0xffffff), -4.8, 0.7, -4);           // cot
+  add(1.6, 1.1, 0.8, M(0xf2f2f2), -1.2, 0.6, -5); add(0.5, 0.15, 0.05, M(0xc0392b), -1.2, 0.8, -4.57); add(0.15, 0.5, 0.05, M(0xc0392b), -1.2, 0.8, -4.57);   // medical cabinet
+  add(3, 0.9, 0.9, M(0x5b4632), 3.5, 0.45, -5); add(1.4, 0.9, 0.1, new THREE.MeshBasicMaterial({ color: 0x2ff5df }), 3.5, 1.5, -5.3);   // workbench + screen
+  [1.6, 2.4, 3.2].forEach(x => add(0.25, 1.1, 0.15, gold, x + 2.5, 2.2, -5.4));                          // gear rack
+  g.position.set(b.x, 0, b.z); scene.add(g);
+}
+const njNight = () => dayLight < 0.3 && !(dayT > 0.17 && dayT < 0.5);   // heads home before dawn breaks
+function njAwake() { return true; }
 function nightjarTick(dt) {
   const e = NJ.e, want = njAwake();
-  if (want && !NJ.on) { const a = Math.random() * 6.283, d = NJ.call ? 3 : 14; e.pos.set(P.pos.x + Math.sin(a) * d, P.pos.y + 0.5, P.pos.z + Math.cos(a) * d); e.vel.set(0, 0, 0); NJ.on = true; NJ.tx = e.pos.x; NJ.tz = e.pos.z; if (!NJ.g) NJ.g = njBuild(); NJ.g.last = null; }
+  if (!NJ.base) { njBaseBuild(); e.pos.set(NJ.base.x, 0.2, NJ.base.z + 1); NJ.hp = 300; }
+  if (want && !NJ.on) { if (NJ.call) e.pos.set(P.pos.x + 3, P.pos.y + 0.5, P.pos.z); e.vel.set(0, 0, 0); NJ.on = true; NJ.tx = e.pos.x; NJ.tz = e.pos.z; if (!NJ.g) NJ.g = njBuild(); NJ.g.last = null; }
   if (!want) NJ.on = false;
   if (!NJ.g) return; NJ.g.g.visible = NJ.g.cape.visible = NJ.on; if (!NJ.on) return;
   const J = NJ.g; dt = Math.min(dt, 0.05); NJ.t += dt;
-  if (dist2(e.pos, P.pos) > 60) { e.pos.set(P.pos.x + 8, P.pos.y + 0.5, P.pos.z); NJ.tx = e.pos.x; NJ.tz = e.pos.z; J.last = null; }
   // where to go: stay by the player when called, otherwise patrol
-  if (NJ.call) { NJ.tx = P.pos.x - Math.sin(P.yaw) * 0.1 + 2; NJ.tz = P.pos.z + 1; }
-  else if (Math.hypot(NJ.tx - e.pos.x, NJ.tz - e.pos.z) < 1.5 || NJ.stuck > 1) { NJ.tx = P.pos.x + (Math.random() - 0.5) * 36; NJ.tz = P.pos.z + (Math.random() - 0.5) * 36; NJ.stuck = 0; }
-  const dx = NJ.tx - e.pos.x, dz = NJ.tz - e.pos.z, d = Math.hypot(dx, dz), sp = NJ.act || d < 1.6 ? 0 : d > 7 ? 6 : 2.6;
+  // night: run into town and patrol; before dawn: run home, rest on the cot and heal
+  const mode = NJ.call ? 'called' : njNight() ? 'patrol' : 'home'; if (mode !== NJ.mode) { NJ.mode = mode; NJ.stuck = 0; NJ.tx = e.pos.x; NJ.tz = e.pos.z; }
+  if (mode === 'called') { NJ.tx = P.pos.x + 2; NJ.tz = P.pos.z + 1; }
+  else if (mode === 'home') { NJ.tx = NJ.base.x; NJ.tz = NJ.base.z - 1; if (dist2(e.pos, NJ.base) < 6) NJ.hp = Math.min(300, NJ.hp + dt * 6); }
+  else if (Math.hypot(NJ.tx - e.pos.x, NJ.tz - e.pos.z) < 2) { const c = dist2(P.pos, NJ.base) > 80 ? P.pos : { x: 0, z: 0 }; NJ.tx = c.x + (Math.random() - 0.5) * 80; NJ.tz = c.z + (Math.random() - 0.5) * 80; }
+  const dx = NJ.tx - e.pos.x, dz = NJ.tz - e.pos.z, d = Math.hypot(dx, dz), sp = NJ.act || d < 1.6 ? 0 : d > 40 ? 14 : d > 7 ? 6 : 2.6;
   if (sp) NJ.yaw = Math.atan2(dx, dz);
   const ox = e.pos.x, oz = e.pos.z; phys(e, sp ? dx / d * sp : 0, sp ? dz / d * sp : 0, dt);
   const moved = Math.hypot(e.pos.x - ox, e.pos.z - oz);
-  if (sp && moved < sp * dt * 0.3) { NJ.stuck = (NJ.stuck || 0) + dt; if (e.ground) e.vel.y = 9; }
+  // blocked: leap higher and higher; if a wall still holds him, carry him past it (real climbing comes in chunk 4)
+  if (sp && moved < sp * dt * 0.3) { NJ.stuck = (NJ.stuck || 0) + dt; if (e.ground) e.vel.y = NJ.stuck > 0.8 ? 17 : 9; if (NJ.stuck > 3) { e.pos.x += dx / d * 8; e.pos.z += dz / d * 8; e.pos.y = 25; NJ.stuck = 0; J.last = null; } } else if (sp) NJ.stuck = Math.max(0, (NJ.stuck || 0) - dt);
   NJ.next -= dt; if (!NJ.act && !sp && e.ground && NJ.next <= 0) { NJ.act = { k: NJ_ACTS[Math.floor(Math.random() * 4)], u: 0 }; NJ.next = 5 + Math.random() * 6; }
   // pose
   const T = {}, set = (n, x, y = 0, z = 0) => { T[n] = [x, y, z]; };
@@ -83,5 +107,5 @@ function nightjarTick(dt) {
   J.g.position.copy(e.pos); J.g.rotation.y = NJ.yaw;
   njCape(J, Math.min(dt, 0.025));
 }
-addEventListener('keydown', ev => { if (ev.code !== 'KeyJ' || MW.paused || /INPUT|TEXTAREA/.test(ev.target && ev.target.tagName)) return; NJ.call = !NJ.call; NJ.on = false; msg(NJ.call ? '🌙 Nightjar is with you' : 'Nightjar slips back into the dark', 2600); });
+addEventListener('keydown', ev => { if (ev.code !== 'KeyJ' || MW.paused || /INPUT|TEXTAREA/.test(ev.target && ev.target.tagName)) return; if (ev.shiftKey && NJ.base) { P.pos.set(NJ.base.x, 1, NJ.base.z + 8); msg('🦉 You found the hidden base', 2600); return; } NJ.call = !NJ.call; NJ.on = false; msg(NJ.call ? '🌙 Nightjar is with you' : 'Nightjar slips back into the dark', 2600); });
 MW.nightjar = NJ;
