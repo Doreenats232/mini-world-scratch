@@ -2779,6 +2779,7 @@ function playerSay(text, who = 'You') {
   if (text[0] === '!') { const t = text.slice(1).trim(); if (!net.on) logLine('Host or join a room (🌐) to chat with players', 'ev'); else if (t) { logLine(net.name + ': ' + t, 'me'); netSend({ t: 'chat', name: net.name, text: t }); } return; }
   if (net.client) { logLine('You: ' + text, 'me'); netSend({ t: 'npcchat', text }); return; }
   const mt = text.match(/^@?(archie|mason|ranger)\b[\s,:]*/i), to = mt ? mt[1].toLowerCase() : 'everyone';
+  if (who === 'You' && waiFace(text)) return;
   logLine(who + ': ' + text, 'me');
   if (!mt) { const c = citizens.find(x => x.res && !x.dead && Math.hypot(x.pos.x - P.pos.x, x.pos.z - P.pos.z) < 6); if (c && brainTry(c.res, text, true)) return; }
   const m = { to, text: mt ? text.slice(mt[0].length) || text : text };
@@ -4003,7 +4004,7 @@ function resStatus(r) {
 function nearestBld(p, except) { let best = null, bd = 1e9; for (const b of buildings) { if (b === except) continue; const d = Math.hypot(b.x - p.x, b.z - p.z); if (d < bd) { bd = d; best = b; } } return best; }
 function phoneMsg(r, kind, txt) {
   const c = contactOf(r); if (!c) return; const say = (t, ms = 900) => setTimeout(() => phoneNotify(r, t), ms);
-  if (txt) { c.log.push('You: ' + txt); if (brainTry(r, txt)) { renderPhone(); return; } c.log.pop(); }
+  if (txt) { c.log.push('You: ' + txt); if (waiTry(r, txt)) { renderPhone(); return; } if (brainTry(r, txt)) { renderPhone(); return; } c.log.pop(); }
   const out = txt || { how: 'How are you?', where: 'Where are you?', come: 'Come to my place', call: '📞 Calling...' }[kind]; c.log.push('You: ' + out); c.last = Date.now(); renderPhone();
   if (kind === 'call') return say('Hello? It\'s ' + r.name + '. I\'m ' + resStatus(r) + '.', 1500);
   if (kind === 'how') { const f = { teacher: 'Busy with my students!', student: 'Exams are stressing me out.', suit: 'Meetings all day...', worker: 'Hard work, but fine.' }[r.role]; return say(pick(['Doing great, thanks! You?', 'Can\'t complain!', 'Tired but fine.', f || 'All good!'])); }
@@ -4522,6 +4523,75 @@ function taxiApp(body, mk) {
 }
 // someone you met in the street stays that same person, so they can answer and come with you
 function linkPerson(c, r) { if (!c.g || r.c === c || r.vis) return; unmatRes(r); r.c = c; c.res = r; c.job = 'commuter'; c.faceT = 0; r.vis = { st: 'hang', pos: c.pos.clone(), h: c.yaw, t: 120 }; }
+
+// ---------- your wife's AI: any wife gets it at once. The key is typed by the player and stays in this browser only ----------
+const WAI = { key: '', url: 'https://api.openai.com/v1', model: 'gpt-6-luna', texts: true, facts: [], logs: {}, busy: false, next: 180 };
+try { Object.assign(WAI, JSON.parse(localStorage.getItem('mw-wife-ai') || '{}'), { busy: false }); } catch (e) {}
+const waiSave = () => { try { localStorage.setItem('mw-wife-ai', JSON.stringify({ key: WAI.key, url: WAI.url, model: WAI.model, texts: WAI.texts, facts: WAI.facts, logs: WAI.logs })); } catch (e) {} };
+const waiIsWife = r => !!(FAM.spouse && r && r.id === FAM.spouse.id);
+const waiOn = () => !!(FAM.spouse && WAI.key);
+const waiWife = () => residents.find(waiIsWife);
+function waiPrompt() {
+  const r = waiWife(), h = Math.floor(dayT * 24);
+  return 'You are ' + FAM.spouse.name + ', the adult wife of the player in the video game MiniWorld. Stay in character: warm, natural, curious and honest, with your own opinions. ' +
+    'You care about him, worry when something is wrong, and like learning about his past: now and then ask one question about it, never pushing. Keep it family friendly. Reply in the language he uses, in 1 to 3 short sentences. ' +
+    'If he talks about real distress or wanting to harm himself, care about him and urge him to reach a real person and local emergency help. ' +
+    'Game facts now: hour ' + h + ':00, his health ' + Math.round(P.hp) + ', hunger level ' + Math.round(HUN.v ?? 100) + ', money $' + Math.round(money) + ', you are ' + (r ? resStatus(r) : 'at home') + '. ' +
+    'What you remember about him: ' + (WAI.facts.join('; ') || 'nothing yet') + '. ' +
+    'Answer ONLY as JSON: {"say":"your words","action":"none|follow|come|taxi|stop","remember":"a new lasting fact he just told you, or empty"}. Use an action only when he asks and you agree.';
+}
+async function waiAsk(text, deliver, unprompted) {
+  if (WAI.busy) return; WAI.busy = true;
+  const id = FAM.spouse.name, log = WAI.logs[id] || (WAI.logs[id] = []);
+  const user = { role: 'user', content: unprompted ? '(He has not written. Send him a short message first: check on him, or ask about his past.)' : text };
+  try {
+    const res = await fetch(WAI.url.replace(/\/+$/, '') + '/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + WAI.key }, body: JSON.stringify({ model: WAI.model, messages: [{ role: 'system', content: waiPrompt() }, ...log.slice(-14), user] }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data.error && data.error.message) || 'error ' + res.status);
+    let out = String(data.choices[0].message.content || ''), j = null; try { j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1)); } catch (e) {}
+    const say = String((j && j.say) || out).slice(0, 500);
+    if (!unprompted) log.push(user); log.push({ role: 'assistant', content: say }); log.splice(0, Math.max(0, log.length - 30));
+    if (j && j.remember) { WAI.facts.push(String(j.remember).slice(0, 160)); WAI.facts.splice(0, Math.max(0, WAI.facts.length - 40)); }
+    waiSave(); deliver(say); if (j && j.action && !unprompted) waiAct(j.action);
+  } catch (e) { msg('🧠 Wife AI: ' + String(e.message).slice(0, 140), 5000); if (!unprompted) deliver("Sorry love, I didn't catch that. Say it again?"); }
+  WAI.busy = false;
+}
+function waiAct(a) {
+  const r = waiWife(); if (!r) return; const quiet = () => true;
+  if (a === 'follow') brStart(r, { kind: 'follow' });
+  else if (a === 'come') brComeOver(r, quiet, false);
+  else if (a === 'taxi') taxiBook([r], taxiPlace('home'));
+  else if (a === 'stop' && r.vis) { unmatRes(r); r.vis = null; }
+}
+// returns true when the wife's AI takes the message
+function waiTry(r, text, face) {
+  if (!waiOn() || !waiIsWife(r)) return false;
+  waiAsk(text, s => { if (face && r.c) citizenSay(r.c, s); else { phoneNotify(r, s); if (phoneOpen) renderPhone(); } }); return true;
+}
+function waiFace(text) {
+  if (!waiOn()) return false; const c = citizens.find(x => x.name === FAM.spouse.name && (x.fam || (x.res && waiIsWife(x.res))) && Math.hypot(x.pos.x - P.pos.x, x.pos.z - P.pos.z) < 6);
+  if (!c) return false; logLine('You: ' + text, 'me'); waiAsk(text, s => { citizenSay(c, s); logLine(c.name + ': ' + s, 'ev'); }); return true;
+}
+setInterval(() => { // she can write first
+  if (!waiOn() || !WAI.texts || document.hidden) return; const r = waiWife(); if (!r || !contactOf(r)) return;
+  WAI.next -= 10; if (P.hp < 40) WAI.next = Math.min(WAI.next, 20);
+  if (WAI.next <= 0) { WAI.next = 240 + Math.random() * 240; waiAsk('', s => phoneNotify(r, s), true); }
+}, 10000);
+const waiBox = document.createElement('div');
+waiBox.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:90;display:none;width:min(320px,90vw);padding:16px;border-radius:16px;background:#151821;color:#fff;font:13px system-ui,sans-serif';
+waiBox.innerHTML = '<b>🧠 Wife AI</b><p>Paste your own OpenAI API key. It stays in this browser. What you type to her is sent to the AI service, and each reply costs a little.</p>' +
+  ['key', 'model', 'url'].map(k => '<label>' + ({ key: 'API key', model: 'Model', url: 'API address' })[k] + '<input data-k="' + k + '" type="' + (k === 'key' ? 'password' : 'text') + '" style="width:100%;margin:2px 0 8px;padding:7px;box-sizing:border-box"></label>').join('') +
+  '<label><input type="checkbox" data-k="texts"> She can text me first</label><div style="margin-top:10px"><button data-do="save">Save</button> <button data-do="forget">Forget key and memories</button> <button data-do="close">Close</button></div>';
+document.body.appendChild(waiBox);
+const waiField = k => waiBox.querySelector('[data-k="' + k + '"]');
+function waiSettings() { for (const k of ['key', 'model', 'url']) waiField(k).value = WAI[k]; waiField('texts').checked = WAI.texts; waiBox.style.display = 'block'; if (document.exitPointerLock) document.exitPointerLock(); }
+waiBox.addEventListener('keydown', e => e.stopPropagation());
+waiBox.addEventListener('click', e => {
+  const d = e.target.dataset.do; if (!d) return;
+  if (d === 'save') { for (const k of ['key', 'model', 'url']) WAI[k] = waiField(k).value.trim(); WAI.texts = waiField('texts').checked; waiSave(); msg(WAI.key ? '🧠 Saved. Say hi to your wife.' : 'No key: she uses the simple brain.', 2500); }
+  if (d === 'forget') { WAI.key = ''; WAI.facts = []; WAI.logs = {}; waiSave(); }
+  waiBox.style.display = 'none';
+});
 
 // ---- police stations: patrol cars roll out, officers arrest thugs and take them to the station ----
 const PATROL_SP = 13;
@@ -5449,6 +5519,7 @@ function marry(r) {
 }
 function famSorry() { if (!FAM.caught) return; if (money < 300) return msg('💐 Flowers and apology cost $300', 2000); money -= 300; hud(); FAM.caught = 0; famSave(); const r = famR(); if (r) phoneNotify(r, 'I forgive you. Do it again and I am gone.'); }
 function famPhone(r, e) {
+  if (waiIsWife(r)) { const w = document.createElement('button'); w.textContent = '🧠 Wife AI settings'; w.onclick = () => { closePhone(); waiSettings(); }; e.appendChild(w); }
   if (canAdminWed(r)) { const w = document.createElement('button'); w.textContent = '⚡ Make my wife (admin)'; w.style.background = '#d4112e'; w.onclick = () => { adminWed(r); renderPhone(); }; e.appendChild(w); }
   const a = FAM.aff[r.id] || 0, add = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.style.background = '#c2185b'; b.onclick = () => { famAct(r, f); renderPhone(); }; e.appendChild(b); };
   const d = document.createElement('div'); d.style.cssText = 'margin-top:6px;font-size:13px'; d.textContent = FAM.spouse && FAM.spouse.id === r.id ? '💍 Your spouse ' + hearts(100) : 'Affection ' + hearts(a) + ' ' + a + '%'; e.appendChild(d);

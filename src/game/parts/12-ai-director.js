@@ -107,6 +107,7 @@ function playerSay(text, who = 'You') {
   if (text[0] === '!') { const t = text.slice(1).trim(); if (!net.on) logLine('Host or join a room (🌐) to chat with players', 'ev'); else if (t) { logLine(net.name + ': ' + t, 'me'); netSend({ t: 'chat', name: net.name, text: t }); } return; }
   if (net.client) { logLine('You: ' + text, 'me'); netSend({ t: 'npcchat', text }); return; }
   const mt = text.match(/^@?(archie|mason|ranger)\b[\s,:]*/i), to = mt ? mt[1].toLowerCase() : 'everyone';
+  if (who === 'You' && waiFace(text)) return;
   logLine(who + ': ' + text, 'me');
   if (!mt) { const c = citizens.find(x => x.res && !x.dead && Math.hypot(x.pos.x - P.pos.x, x.pos.z - P.pos.z) < 6); if (c && brainTry(c.res, text, true)) return; }
   const m = { to, text: mt ? text.slice(mt[0].length) || text : text };
