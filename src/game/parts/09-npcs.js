@@ -16,12 +16,13 @@ function mkHuman(o) {
   part(0.64, 0.7, 0.34, 0, 1.15, 0, shirt); part(0.6, 0.26, 0.32, 0, 0.74, 0, pants); part(0.15, 0.12, 0.15, 0, 1.56, 0, skin);
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.4, 0.38), [skin, skin, skin, skin, new THREE.MeshLambertMaterial({ map: faceTex(hexs(o.skin)) }), skin]); head.position.set(0, 1.84, 0); g.add(head);
   part(0.42, 0.12, 0.42, 0, 2.06, 0, hair); part(0.42, 0.32, 0.1, 0, 1.92, -0.17, hair); part(0.06, 0.22, 0.34, -0.2, 1.95, 0, hair); part(0.06, 0.22, 0.34, 0.2, 1.95, 0, hair); part(0.07, 0.1, 0.07, 0, 1.8, 0.2, skin);
-  const arm = sx => { const p = new THREE.Group(); p.position.set(sx * 0.42, 1.44, 0); part(0.2, 0.36, 0.2, 0, -0.18, 0, shirt, p); part(0.16, 0.3, 0.16, 0, -0.5, 0, skin, p); part(0.15, 0.13, 0.15, 0, -0.72, 0, skin, p); g.add(p); return p; };
-  const leg = sx => { const p = new THREE.Group(); p.position.set(sx * 0.16, 0.72, 0); part(0.24, 0.72, 0.26, 0, -0.36, 0, pants, p); part(0.26, 0.12, 0.36, 0, -0.66, 0.05, HMt(0x222222), p); g.add(p); return p; };
+  const arm = sx => { const p = new THREE.Group(), lo = new THREE.Group(); p.position.set(sx * 0.42, 1.58, 0); part(0.2, 0.38, 0.2, 0, -0.18, 0, shirt, p); lo.position.y = -0.37; part(0.16, 0.3, 0.16, 0, -0.15, 0, skin, lo); part(0.15, 0.13, 0.15, 0, -0.36, 0, skin, lo); p.add(lo); g.add(p); jointBend(p, lo); return p; };
+  const leg = sx => { const p = new THREE.Group(), lo = new THREE.Group(); p.position.set(sx * 0.16, 1, 0); part(0.24, 0.52, 0.26, 0, -0.25, 0, pants, p); lo.position.y = -0.5; part(0.22, 0.5, 0.24, 0, -0.24, 0, pants, lo); part(0.26, 0.12, 0.36, 0, -0.44, 0.05, HMt(0x222222), lo); p.add(lo); g.add(p); jointBend(p, lo, true); return p; };
   const aL = arm(-1), aR = arm(1), lL = leg(-1), lR = leg(1), dark = HMt(0x222222);
   if (o.role === 'architect') { part(0.14, 0.1, 0.02, -0.1, 1.86, 0.2, dark); part(0.14, 0.1, 0.02, 0.1, 1.86, 0.2, dark); part(0.08, 0.02, 0.02, 0, 1.88, 0.2, dark); part(0.52, 0.08, 0.52, 0.02, 2.14, 0, HMt(0x1b4f8a)); part(0.12, 0.08, 0.12, 0.05, 2.2, 0, HMt(0x1b4f8a)); part(0.12, 0.34, 0.03, 0, 1.2, 0.19, HMt(0x1b4f8a)); }
   if (o.role === 'builder') { part(0.5, 0.14, 0.5, 0, 2.14, 0, HMt(0xf1c40f)); part(0.5, 0.04, 0.2, 0, 2.08, 0.28, HMt(0xf1c40f)); part(0.3, 0.14, 0.08, 0, 1.68, 0.18, hair); part(0.68, 0.1, 0.36, 0, 0.9, 0, HMt(0x6b4423)); part(0.12, 0.2, 0.1, 0.36, 0.78, 0, HMt(0x888888)); }
   if (o.role === 'guard') { part(0.46, 0.14, 0.46, 0, 2.12, 0, HMt(0x1e5631)); part(0.46, 0.03, 0.18, 0, 2.07, 0.28, HMt(0x14391f)); part(0.68, 0.5, 0.38, 0, 1.2, 0, HMt(0x2f6b3d)); part(0.1, 0.1, 0.02, 0.18, 1.3, 0.2, HMt(0xffd400)); part(0.68, 0.08, 0.38, 0, 0.92, 0, dark); }
+  for (const m of g.children) if (m.isMesh) { m.position.y = 0.428 + m.position.y * 0.8; m.scale.y = 0.8; }
   return { g, aL, aR, lL, lR };
 }
 const NPCDEF = [

@@ -2389,12 +2389,13 @@ function mkHuman(o) {
   part(0.64, 0.7, 0.34, 0, 1.15, 0, shirt); part(0.6, 0.26, 0.32, 0, 0.74, 0, pants); part(0.15, 0.12, 0.15, 0, 1.56, 0, skin);
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.4, 0.38), [skin, skin, skin, skin, new THREE.MeshLambertMaterial({ map: faceTex(hexs(o.skin)) }), skin]); head.position.set(0, 1.84, 0); g.add(head);
   part(0.42, 0.12, 0.42, 0, 2.06, 0, hair); part(0.42, 0.32, 0.1, 0, 1.92, -0.17, hair); part(0.06, 0.22, 0.34, -0.2, 1.95, 0, hair); part(0.06, 0.22, 0.34, 0.2, 1.95, 0, hair); part(0.07, 0.1, 0.07, 0, 1.8, 0.2, skin);
-  const arm = sx => { const p = new THREE.Group(); p.position.set(sx * 0.42, 1.44, 0); part(0.2, 0.36, 0.2, 0, -0.18, 0, shirt, p); part(0.16, 0.3, 0.16, 0, -0.5, 0, skin, p); part(0.15, 0.13, 0.15, 0, -0.72, 0, skin, p); g.add(p); return p; };
-  const leg = sx => { const p = new THREE.Group(); p.position.set(sx * 0.16, 0.72, 0); part(0.24, 0.72, 0.26, 0, -0.36, 0, pants, p); part(0.26, 0.12, 0.36, 0, -0.66, 0.05, HMt(0x222222), p); g.add(p); return p; };
+  const arm = sx => { const p = new THREE.Group(), lo = new THREE.Group(); p.position.set(sx * 0.42, 1.58, 0); part(0.2, 0.38, 0.2, 0, -0.18, 0, shirt, p); lo.position.y = -0.37; part(0.16, 0.3, 0.16, 0, -0.15, 0, skin, lo); part(0.15, 0.13, 0.15, 0, -0.36, 0, skin, lo); p.add(lo); g.add(p); jointBend(p, lo); return p; };
+  const leg = sx => { const p = new THREE.Group(), lo = new THREE.Group(); p.position.set(sx * 0.16, 1, 0); part(0.24, 0.52, 0.26, 0, -0.25, 0, pants, p); lo.position.y = -0.5; part(0.22, 0.5, 0.24, 0, -0.24, 0, pants, lo); part(0.26, 0.12, 0.36, 0, -0.44, 0.05, HMt(0x222222), lo); p.add(lo); g.add(p); jointBend(p, lo, true); return p; };
   const aL = arm(-1), aR = arm(1), lL = leg(-1), lR = leg(1), dark = HMt(0x222222);
   if (o.role === 'architect') { part(0.14, 0.1, 0.02, -0.1, 1.86, 0.2, dark); part(0.14, 0.1, 0.02, 0.1, 1.86, 0.2, dark); part(0.08, 0.02, 0.02, 0, 1.88, 0.2, dark); part(0.52, 0.08, 0.52, 0.02, 2.14, 0, HMt(0x1b4f8a)); part(0.12, 0.08, 0.12, 0.05, 2.2, 0, HMt(0x1b4f8a)); part(0.12, 0.34, 0.03, 0, 1.2, 0.19, HMt(0x1b4f8a)); }
   if (o.role === 'builder') { part(0.5, 0.14, 0.5, 0, 2.14, 0, HMt(0xf1c40f)); part(0.5, 0.04, 0.2, 0, 2.08, 0.28, HMt(0xf1c40f)); part(0.3, 0.14, 0.08, 0, 1.68, 0.18, hair); part(0.68, 0.1, 0.36, 0, 0.9, 0, HMt(0x6b4423)); part(0.12, 0.2, 0.1, 0.36, 0.78, 0, HMt(0x888888)); }
   if (o.role === 'guard') { part(0.46, 0.14, 0.46, 0, 2.12, 0, HMt(0x1e5631)); part(0.46, 0.03, 0.18, 0, 2.07, 0.28, HMt(0x14391f)); part(0.68, 0.5, 0.38, 0, 1.2, 0, HMt(0x2f6b3d)); part(0.1, 0.1, 0.02, 0.18, 1.3, 0.2, HMt(0xffd400)); part(0.68, 0.08, 0.38, 0, 0.92, 0, dark); }
+  for (const m of g.children) if (m.isMesh) { m.position.y = 0.428 + m.position.y * 0.8; m.scale.y = 0.8; }
   return { g, aL, aR, lL, lR };
 }
 const NPCDEF = [
@@ -3522,7 +3523,9 @@ function cbox(w, h, d, x, y, z, col) {
   for (let i = 0; i < n; i++) { c[i * 3] = k.r; c[i * 3 + 1] = k.g; c[i * 3 + 2] = k.b; }
   g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
 }
-// a whole person in 5 draw calls: body, 2 arms, 2 legs (vertex colours, merged)
+// a tall, jointed person: body, 2 arms with elbows, 2 legs with knees (vertex colours, merged)
+// elbows and knees follow the shoulder / hip angle, so every existing walk and sit pose bends them
+function jointBend(upper, lower, knee) { const m = lower.children[0]; m.onBeforeRender = () => { const a = upper.rotation.x, drop = knee && a < -1 ? -0.28 : 0; for (const c of upper.parent.children) { if (c.userData.y0 === undefined) c.userData.y0 = c.position.y; c.position.y = c.userData.y0 + drop; } const v = knee ? (a < -1 ? -a : 0.08 + Math.max(0, a) * 1.3) : -0.2 - Math.max(0, -a) * 0.5; if (lower.rotation.x !== v) { lower.rotation.x = v; lower.updateMatrixWorld(true); } }; }
 function mkCitizenModel(o) {
   const sh = o.shirt, pn = o.pants, sk = o.skin, body = [], arm = [], leg = [];
   body.push(cbox(0.64, 0.7, 0.34, 0, 1.15, 0, sh), cbox(0.6, 0.26, 0.32, 0, 0.74, 0, pn), cbox(0.15, 0.12, 0.15, 0, 1.56, 0, sk), cbox(0.38, 0.4, 0.38, 0, 1.84, 0, sk), cbox(0.07, 0.1, 0.07, 0, 1.8, 0.2, sk),
@@ -3545,12 +3548,14 @@ function mkCitizenModel(o) {
   if (o.vest) body.push(cbox(0.68, 0.5, 0.38, 0, 1.2, 0, o.vest));
   if (o.apron) body.push(cbox(0.5, 0.6, 0.04, 0, 1.0, 0.2, 0xf2f2f2));
   if (o.guitar) body.push(cbox(0.5, 0.45, 0.12, 0, 1.0, 0.28, 0x8b5a2b), cbox(0.08, 0.7, 0.06, 0.22, 1.5, 0.3, 0x5a3b1f));
-  arm.push(cbox(0.2, 0.36, 0.2, 0, -0.18, 0, sh), cbox(0.16, 0.3, 0.16, 0, -0.5, 0, sk), cbox(0.15, 0.13, 0.15, 0, -0.72, 0, sk));
-  leg.push(cbox(0.24, 0.72, 0.26, 0, -0.36, 0, o.skirt ? sk : pn), cbox(0.26, 0.12, 0.36, 0, -0.66, 0.05, 0x222222));
-  const extraR = []; if (o.bag) extraR.push(cbox(0.3, 0.34, 0.14, 0.05, -0.95, 0.08, o.bag)); if (o.tool) extraR.push(cbox(0.08, 0.4, 0.08, 0, -0.9, 0.1, 0x8a8a8a), cbox(0.2, 0.1, 0.1, 0, -1.1, 0.1, 0x555555));
+  arm.push(cbox(0.2, 0.38, 0.2, 0, -0.18, 0, sh));
+  const fore = [cbox(0.16, 0.3, 0.16, 0, -0.15, 0, sk), cbox(0.15, 0.13, 0.15, 0, -0.36, 0, sk)], shin = [cbox(0.22, 0.5, 0.24, 0, -0.24, 0, o.skirt ? sk : pn), cbox(0.26, 0.12, 0.36, 0, -0.44, 0.05, 0x222222)];
+  leg.push(cbox(0.24, 0.52, 0.26, 0, -0.25, 0, o.skirt ? sk : pn));
+  const extraR = []; if (o.bag) extraR.push(cbox(0.3, 0.34, 0.14, 0.05, -0.62, 0.08, o.bag)); if (o.tool) extraR.push(cbox(0.08, 0.4, 0.08, 0, -0.55, 0.1, 0x8a8a8a), cbox(0.2, 0.1, 0.1, 0, -0.75, 0.1, 0x555555));
   const g = new THREE.Group(), part = (list, x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); p.add(new THREE.Mesh(mergeGeometries(list.map(q => q.clone()), false), CITMAT)); g.add(p); return p; };
-  g.add(new THREE.Mesh(mergeGeometries(body, false), CITMAT)); g.scale.set(o.wide || 1, o.tall || 1, o.wide || 1);
-  return { g, aL: part(arm, -0.42, 1.44), aR: part([...arm, ...extraR], 0.42, 1.44), lL: part(leg, -0.16, 0.72), lR: part(leg, 0.16, 0.72) };
+  g.add(new THREE.Mesh(mergeGeometries(body, false).scale(1, 0.8, 1).translate(0, 0.428, 0), CITMAT)); g.scale.set(o.wide || 1, o.tall || 1, o.wide || 1);
+  const limb = (list, low, x, y, at, knee) => { const up = part(list, x, y), lo = new THREE.Group(); lo.position.y = at; lo.add(new THREE.Mesh(mergeGeometries(low.map(q => q.clone()), false), CITMAT)); up.add(lo); jointBend(up, lo, knee); return up; };
+  return { g, aL: limb(arm, fore, -0.42, 1.58, -0.37), aR: limb(arm, [...fore, ...extraR], 0.42, 1.58, -0.37), lL: limb(leg, shin, -0.16, 1, -0.5, true), lR: limb(leg, shin, 0.16, 1, -0.5, true) };
 }
 function outfit(job, look) {
   const o = { ...look, hat: Math.random() < 0.25 ? pick(SHIRTS) : 0, glasses: Math.random() < 0.2, pack: Math.random() < 0.2 ? pick(SHIRTS) : 0 };
