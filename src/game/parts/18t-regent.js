@@ -106,7 +106,10 @@ function rgSpawn(x, z) {
 }
 function rgRemove() { const e = RG.e; if (!e) return; scene.remove(e.ring); scene.remove(e.bolt); arrRemove(e); RG.e = null; RG.leaving = 0; }
 function regentStep(e, dt) {
-  const nj = NJ.on && !NJ.dead && dist2(NJ.e.pos, e.pos) < 60 ? NJ.e : null, foe = nj ? nj.pos : P.pos, dx = foe.x - e.pos.x, dz = foe.z - e.pos.z, d = Math.hypot(dx, dz) || 1, R = e.R;
+  // he hunts Nightjar; with no Nightjar to fight he prowls the town, and only turns on you if you get close
+  const nj = NJ.on && !NJ.dead && !NJ.wounded ? NJ.e : null, you = !nj && dist2(P.pos, e.pos) < 14;
+  if (!nj && !you && (!e.goal || Math.hypot(e.goal.x - e.pos.x, e.goal.z - e.pos.z) < 4)) e.goal = new V3((Math.random() - 0.5) * 160, 0, (Math.random() - 0.5) * 160);
+  const foe = nj ? nj.pos : you ? P.pos : e.goal, dx = foe.x - e.pos.x, dz = foe.z - e.pos.z, d = Math.hypot(dx, dz) || 1, R = e.R;
   e.cd -= dt; e.ph += dt * 5;
   if (e.hp < 700 && !RG.leaving) { RG.leaving = 0.01; msg('The Regent: "This is not over." He flies off to repair.', 4000); }
   const fly = RG.leaving || d > 16 || (nj && nj.pos.y > 3), roof = njRoofAt(e.pos.x, e.pos.z);
@@ -114,15 +117,14 @@ function regentStep(e, dt) {
   else if (fly) { const goal = Math.max(roof + 3, foe.y + 2, 6); e.pos.y += Math.max(-9 * dt, Math.min(9 * dt, goal - e.pos.y)); const s = Math.min(d, 9 * dt); e.pos.x += dx / d * s; e.pos.z += dz / d * s; }
   else { const sp = d > 2.8 && !e.slam ? 2.4 : 0; phys(e, dx / d * sp, dz / d * sp, dt); }
   const walk = !fly && d > 2.8 && !e.slam ? 1 : 0, s = Math.sin(e.ph), c = Math.cos(e.ph);
-  if (!RG.leaving && !e.slam && !e.ray && e.cd <= 0 && d < 7) { e.slam = 0.001; e.cd = 4; } else if (!RG.leaving && !e.slam && !e.ray && e.cd <= 0 && d < 30) { e.ray = 0.001; e.cd = 5; }
+  if (!RG.leaving && !e.slam && !e.ray && e.cd <= 0 && (nj || you) && d < 7) { e.slam = 0.001; e.cd = 4; } else if (!RG.leaving && !e.slam && !e.ray && e.cd <= 0 && (nj || you) && d < 30) { e.ray = 0.001; e.cd = 5; }
   if (e.slam) { const was = e.slam; e.slam += dt; if (was < 0.6 && e.slam >= 0.6) { sfxAt(e.pos, 'hit');
         if (dist2(P.pos, e.pos) < 7 && !inCar) { P.hp = Math.max(1, P.hp - 12); hud(); } if (nj && d < 7) njHurt(Math.random() < 0.5 ? 40 : 10); }
     e.ring.visible = e.slam > 0.6 && e.slam < 1.3; e.ring.position.set(e.pos.x, e.pos.y + 0.15, e.pos.z); e.ring.scale.setScalar(1 + Math.max(0, e.slam - 0.6) * 9); if (e.slam > 1.4) { e.slam = 0; e.ring.visible = false; } }
   if (e.ray) { const was = e.ray; e.ray += dt; const from = new V3(e.pos.x + dx / d * 0.7, e.pos.y + 1.8, e.pos.z + dz / d * 0.7), to = new V3(foe.x, foe.y + 1.2, foe.z);
     e.bolt.visible = e.ray > 0.6; e.bolt.material.color.setHex(Math.random() < 0.5 ? 0x35b8ff : 0xff8a1f); e.bolt.position.copy(from).add(to).multiplyScalar(0.5); e.bolt.position.y += (Math.random() - 0.5) * 0.3; e.bolt.scale.set(1 + Math.random(), 1 + Math.random(), from.distanceTo(to)); e.bolt.lookAt(to);
-    if (was < 0.6 && e.ray >= 0.6) { if (nj) njHurt(Math.random() < 0.5 ? 30 : 8); else if (!inCar) { P.hp = Math.max(1, P.hp - 10); hud(); } }
+    if (was < 0.6 && e.ray >= 0.6) { if (nj) njHurt(Math.random() < 0.5 ? 30 : 8); else if (you && !inCar) { P.hp = Math.max(1, P.hp - 10); hud(); } }
     if (e.ray > 1) { e.ray = 0; e.bolt.visible = false; } }
-  if (nj && d < 3.2 && (e.nj -= dt) <= 0) { e.nj = 1.1; e.hp -= 40; sfxAt(e.pos, 'hit'); }
   const k = Math.min(1, dt * 10), to = (j, x) => j.rotation.x += (x - j.rotation.x) * k, q = e.slam ? Math.min(1, e.slam / 0.5) : 0, hit = e.slam > 0.6 ? 1 : 0;
   to(R.legs[0], fly ? -0.3 : walk * s * 0.45 - hit * 0.6); to(R.legs[1], fly ? 0.3 : -walk * s * 0.45 + hit * 0.4);
   to(R.knees[0], fly ? 0.8 : 0.08 + walk * Math.max(0, -c) * 0.9 + hit * 0.9); to(R.knees[1], fly ? 0.4 : 0.08 + walk * Math.max(0, c) * 0.9 + hit * 0.5);
@@ -131,6 +133,21 @@ function regentStep(e, dt) {
   R.staff.rotation.x = -(R.right.rotation.x + R.elbows[1].rotation.x) * 0.6;
   e.mesh.position.copy(e.pos); e.mesh.position.y -= hit && !fly ? 0.2 : 0; e.mesh.rotation.y = Math.atan2(dx, dz); e.mesh.rotation.x = fly && !RG.leaving ? 0.25 : 0;
 }
+function njDuel(dt, J) {   // returns true while Nightjar is fighting the Regent
+  const b = RG.e; if (!b || RG.leaving || NJ.wounded || b.dead) { NJ.duel = null; return false; }
+  const n = NJ.e, p = n.pos, dx = b.pos.x - p.x, dz = b.pos.z - p.z, d = Math.hypot(dx, dz) || 1;
+  if (ARR.job) { if (ARR.job.e.tied) ARR.held.push(ARR.job.e); ARR.job = null; }
+  const D = NJ.duel || (NJ.duel = { t: 0, hits: 0 }); NJ.r = null; NJ.act = null; NJ.gliding = false; NJ.yaw = Math.atan2(dx, dz); njChain(J);
+  if (d > 2.4 || Math.abs(b.pos.y - p.y) > 2.5) {   // close in, rising over roofs and up to him if he is flying
+    const step = Math.min(Math.max(0, d - 1.8), 12 * dt); p.x += dx / d * step; p.z += dz / d * step; const want = Math.max(njRoofAt(p.x, p.z), b.pos.y > 3 ? b.pos.y : 0); p.y += Math.max(-14 * dt, Math.min(14 * dt, want - p.y)); n.vel.set(0, 0, 0);
+    NJ.ph += dt * 11; const s = Math.sin(NJ.ph), c = Math.cos(NJ.ph); D.t = 0; D.hits = 0;
+    njPose(J, { spine: [0.3, 0, 0], shL: [-s, 0, 0.14], shR: [s, 0, -0.14], elL: [-1.4, 0, 0], elR: [-1.4, 0, 0], hpL: [s, 0, 0], hpR: [-s, 0, 0], knL: [0.1 + Math.max(0, -c) * 1.6, 0, 0], knR: [0.1 + Math.max(0, c) * 1.6, 0, 0] }, 0, dt); return true;
+  }
+  D.t += dt; n.vel.set(0, 0, 0); const beat = D.t / 0.55, k = Math.floor(beat) % 3, w = Math.sin((beat % 1) * Math.PI);
+  njPose(J, { spine: [0.15, k === 0 ? -0.5 * w : k === 1 ? 0.5 * w : 0, 0], shL: [-0.75 - (k === 0 ? 1.2 * w : 0), 0, -0.1], shR: [-0.75 - (k === 1 ? 1.2 * w : 0), 0, 0.1], elL: [-1.9 + (k === 0 ? 1.9 * w : 0), 0, 0], elR: [-1.9 + (k === 1 ? 1.9 * w : 0), 0, 0], hpR: [k === 2 ? -1.6 * w : 0.05, 0, 0], hpL: [-0.2, 0, 0], knL: [0.3, 0, 0], knR: [k === 2 ? 0 : 0.2, 0, 0] }, 0, dt, 1.68);
+  if (Math.floor(beat + 0.5) > D.hits) { D.hits++; b.hp -= 55; sfxAt(b.pos, 'hit'); }
+  return true;
+}
 function regentTick(dt) {
   if (RG.e && (RG.e.dead || !enemies.includes(RG.e))) RG.e = null;
   const night = dayLight < 0.3; if (night && !RG.night) RG.visited = false; RG.night = night;
@@ -138,5 +155,5 @@ function regentTick(dt) {
   if (!RG.e && night && !RG.visited && ARR.total >= 3) { RG.visited = true; rgStory(); rgSpawn(P.pos.x + 12, P.pos.z + 12); }
   if (RG.e && !night && !RG.call && !RG.leaving) RG.leaving = 0.01;
 }
-addEventListener('keydown', ev => { if (ev.code !== 'KeyK' || MW.paused || /INPUT|TEXTAREA/.test(ev.target && ev.target.tagName)) return; if (RG.e) { RG.call = false; rgRemove(); msg('The Regent leaves', 2000); } else { RG.call = true; if (ev.shiftKey) try { localStorage.removeItem('mw_regent_story'); } catch (_) {} rgStory(); rgSpawn(P.pos.x + 8, P.pos.z + 8); } });
+addEventListener('keydown', ev => { if (ev.code !== 'KeyK' || MW.paused || /INPUT|TEXTAREA/.test(ev.target && ev.target.tagName)) return; if (RG.e) { RG.call = false; rgRemove(); msg('The Regent leaves', 2000); } else { RG.call = true; if (ev.shiftKey) try { localStorage.removeItem('mw_regent_story'); } catch (_) {} rgStory(); const b = rgSpawn(P.pos.x + 8, P.pos.z + 8); if (!NJ.dead && !NJ.wounded && NJ.base && dist2(NJ.e.pos, b.pos) > 40) njSummon(b.pos.x - 14, b.pos.z - 6); } });
 MW.regent = RG; MW.rgSpawn = rgSpawn;

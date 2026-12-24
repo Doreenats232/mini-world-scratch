@@ -3,7 +3,7 @@ const NJ_MAX = 300, NJ_KEY = 'mw_nightjar_dead';
 function njSaved() { try { return JSON.parse(localStorage.getItem(NJ_KEY)); } catch (_) { return null; } }
 function njHurt(n) {
   if (NJ.dead) return; NJ.hp = Math.max(0, (NJ.hp ?? NJ_MAX) - n);
-  if (NJ.hp <= 0) { NJ.dead = njSaved() || { x: NJ.e.pos.x, y: Math.max(0, NJ.e.pos.y), z: NJ.e.pos.z }; if (ARR.job && ARR.job.e.tied) ARR.held.push(ARR.job.e); ARR.job = null; NJ.r = null; NJ.act = null; NJ.call = false;
+  if (NJ.hp <= 0) { NJ.dead = njSaved() || { x: NJ.e.pos.x, y: Math.max(0, NJ.e.pos.y), z: NJ.e.pos.z }; if (ARR.job && ARR.job.e.tied) ARR.held.push(ARR.job.e); ARR.job = null; NJ.r = null; NJ.act = null; NJ.duty = 0;
     try { localStorage.setItem(NJ_KEY, JSON.stringify(NJ.dead)); } catch (_) {} msg('🕯️ Nightjar has fallen', 5000); }
   else if (NJ.hp < 90 && !NJ.wounded) { NJ.wounded = true; NJ.r = null; if (dist2(NJ.e.pos, P.pos) < 60) msg('🩸 Nightjar is badly hurt and heads for home', 3000); }
 }
