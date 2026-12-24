@@ -6520,16 +6520,18 @@ function njRoof(dt, J, mode) {   // returns true while he is off the ground on h
 function nightjarTick(dt) {
   const e = NJ.e, want = njAwake();
   if (!NJ.base) { njBaseBuild(); e.pos.set(NJ.base.x, 0.2, NJ.base.z + 1); NJ.hp = 300; }
+  if (NJ.dead) NJ.on = true;
   if (want && !NJ.on) { if (NJ.call) e.pos.set(P.pos.x + 3, P.pos.y + 0.5, P.pos.z); e.vel.set(0, 0, 0); NJ.on = true; NJ.tx = e.pos.x; NJ.tz = e.pos.z; if (!NJ.g) NJ.g = njBuild(); NJ.g.last = null; }
   if (!want) NJ.on = false;
   if (!NJ.g) return; NJ.g.g.visible = NJ.g.cape.visible = NJ.on; if (!NJ.on) return;
   const J = NJ.g; dt = Math.min(dt, 0.05); NJ.t += dt;
   // where to go: stay by the player when called, otherwise patrol
   // night: run into town and patrol; before dawn: run home, rest on the cot and heal
-  const mode = NJ.call ? 'called' : njNight() ? 'patrol' : 'home'; if (mode !== NJ.mode) { NJ.mode = mode; NJ.stuck = 0; NJ.tx = e.pos.x; NJ.tz = e.pos.z; }
+  const mode = NJ.call ? 'called' : njNight() && !NJ.wounded ? 'patrol' : 'home'; if (mode !== NJ.mode) { NJ.mode = mode; NJ.stuck = 0; NJ.tx = e.pos.x; NJ.tz = e.pos.z; }
   if (mode === 'called') { NJ.tx = P.pos.x + 2; NJ.tz = P.pos.z + 1; }
   else if (mode === 'home') { NJ.tx = NJ.base.x; NJ.tz = NJ.base.z - 1; if (dist2(e.pos, NJ.base) < 6) NJ.hp = Math.min(300, NJ.hp + dt * 6); }
   else if (Math.hypot(NJ.tx - e.pos.x, NJ.tz - e.pos.z) < 2) { const c = dist2(P.pos, NJ.base) > 80 ? P.pos : { x: 0, z: 0 }; NJ.tx = c.x + (Math.random() - 0.5) * 80; NJ.tz = c.z + (Math.random() - 0.5) * 80; }
+  if (njLife(dt, J)) return;
   if (njHunt(dt, J, mode)) return;
   if (njRoof(dt, J, mode)) return;
   const dx = NJ.tx - e.pos.x, dz = NJ.tz - e.pos.z, d = Math.hypot(dx, dz), sp = NJ.act || d < 1.6 ? 0 : d > 40 ? 14 : d > 7 ? 6 : 2.6;
@@ -6561,7 +6563,7 @@ function nightjarTick(dt) {
   J.g.position.copy(e.pos); J.g.rotation.y = NJ.yaw;
   njCape(J, Math.min(dt, 0.025));
 }
-addEventListener('keydown', ev => { if (ev.code !== 'KeyJ' || MW.paused || /INPUT|TEXTAREA/.test(ev.target && ev.target.tagName)) return; if (ev.shiftKey && NJ.base) { P.pos.set(NJ.base.x, 1, NJ.base.z + 8); msg('🦉 You found the hidden base', 2600); return; } NJ.call = !NJ.call; NJ.on = false; msg(NJ.call ? '🌙 Nightjar is with you' : 'Nightjar slips back into the dark', 2600); });
+addEventListener('keydown', ev => { if (ev.code !== 'KeyJ' || MW.paused || /INPUT|TEXTAREA/.test(ev.target && ev.target.tagName)) return; if (ev.altKey) { njRevive(); msg('Nightjar lives again (testing)', 2500); return; } if (NJ.dead && !ev.shiftKey) { msg('Nightjar is gone', 2500); return; } if (ev.shiftKey && NJ.base) { P.pos.set(NJ.base.x, 1, NJ.base.z + 8); msg('🦉 You found the hidden base', 2600); return; } NJ.call = !NJ.call; NJ.on = false; msg(NJ.call ? '🌙 Nightjar is with you' : 'Nightjar slips back into the dark', 2600); });
 MW.nightjar = NJ;
 
 // ---------- THUGS (chunk 5): five kinds of street gang members; most cause trouble by day, a few at night ----------
@@ -6638,7 +6640,7 @@ function arrRemove(e) {
 }
 function njHunt(dt, J, mode) {   // returns true while Nightjar is busy with a thug
   const n = NJ.e, p = n.pos; let j = ARR.job;
-  if (j && (j.e.dead || !enemies.includes(j.e) || mode === 'called')) { if (j.e.tied && !j.done) ARR.held.push(j.e); ARR.job = j = null; }
+  if (j && (j.e.dead || !enemies.includes(j.e) || mode === 'called' || NJ.wounded)) { if (j.e.tied && !j.done) ARR.held.push(j.e); ARR.job = j = null; }
   if (!j) {
     if (mode !== 'patrol' || (NJ.r && NJ.r.s !== 'run')) return false;
     let best = null, d = 70; for (const e of THUGS.list) { const q = dist2(e.pos, p); if (!e.dead && !e.tied && !(e.skip > NJ.t) && q < d) { d = q; best = e; } }
@@ -6659,7 +6661,8 @@ function njHunt(dt, J, mode) {   // returns true while Nightjar is busy with a t
     const T = { spine: [0.15, k === 0 ? -0.5 * w : k === 1 ? 0.5 * w : 0, 0], shL: [-0.75 - (k === 0 ? 1.2 * w : 0), 0, -0.1], shR: [-0.75 - (k === 1 ? 1.2 * w : 0), 0, 0.1], elL: [-1.9 + (k === 0 ? 1.9 * w : 0), 0, 0], elR: [-1.9 + (k === 1 ? 1.9 * w : 0), 0, 0], hpR: [k === 2 ? -1.6 * w : 0.05, 0, 0], hpL: [-0.2, 0, 0], knL: [0.3, 0, 0], knR: [k === 2 ? 0 : 0.2, 0, 0] };
     njPose(J, T, 0, dt, 1.68);
     e.mesh.rotation.x = -0.5 * (beat % 1 > 0.5 ? w : 0);
-    if (Math.floor(beat + 0.5) > j.hits) { j.hits++; sfxAt(e.pos, 'hit'); move(e, 'x', dx / d * 0.25); move(e, 'z', dz / d * 0.25); if (j.hits % 2 === 0) NJ.hp = Math.max(1, (NJ.hp || 300) - (e.thug === 'gunner' ? 12 : 5)); }
+    if (Math.floor(beat + 0.5) > j.hits) { j.hits++; sfxAt(e.pos, 'hit'); move(e, 'x', dx / d * 0.25); move(e, 'z', dz / d * 0.25); if (j.hits % 2 === 0) njHurt(e.thug === 'gunner' ? 12 : 5); }
+    if (ARR.job !== j) return true;
     if (j.hits >= 6) { arrBind(e, Math.random() < 0.5 ? 'cage' : 'bolas'); j.s = 'carry'; j.spot = arrSpot(p); }
     return true;
   }
@@ -6683,6 +6686,39 @@ function arrestsTick(dt) {   // morning: two officers walk out and collect every
   if (O.t > 6) { const c = ARR.held.length; ARR.total += c; ARR.held.forEach(arrRemove); ARR.held = []; O.list.forEach(H => scene.remove(H.g)); ARR.officers = null; msg('🚓 Police collected ' + c + ' gang member' + (c > 1 ? 's' : '') + ' Nightjar left for them', 3500); }
 }
 MW.arrests = ARR;
+
+// ---------- NIGHTJAR health (chunk 7): tougher than anyone, but he can be badly hurt and he can die ----------
+const NJ_MAX = 300, NJ_KEY = 'mw_nightjar_dead';
+function njSaved() { try { return JSON.parse(localStorage.getItem(NJ_KEY)); } catch (_) { return null; } }
+function njHurt(n) {
+  if (NJ.dead) return; NJ.hp = Math.max(0, (NJ.hp ?? NJ_MAX) - n);
+  if (NJ.hp <= 0) { NJ.dead = njSaved() || { x: NJ.e.pos.x, y: Math.max(0, NJ.e.pos.y), z: NJ.e.pos.z }; if (ARR.job && ARR.job.e.tied) ARR.held.push(ARR.job.e); ARR.job = null; NJ.r = null; NJ.act = null; NJ.call = false;
+    try { localStorage.setItem(NJ_KEY, JSON.stringify(NJ.dead)); } catch (_) {} msg('🕯️ Nightjar has fallen', 5000); }
+  else if (NJ.hp < 90 && !NJ.wounded) { NJ.wounded = true; NJ.r = null; if (dist2(NJ.e.pos, P.pos) < 60) msg('🩸 Nightjar is badly hurt and heads for home', 3000); }
+}
+function njRevive() { NJ.dead = null; NJ.wounded = false; NJ.hp = NJ_MAX; try { localStorage.removeItem(NJ_KEY); } catch (_) {} if (NJ.base) NJ.e.pos.set(NJ.base.x, 0.2, NJ.base.z + 1); if (NJ.g) { NJ.g.g.rotation.x = 0; NJ.g.last = null; } }
+function njLife(dt, J) {   // returns true when he is dead
+  if (!NJ.dead && njSaved()) { NJ.dead = njSaved(); NJ.hp = 0; }
+  if (NJ.dead) {
+    const d = NJ.dead; NJ.e.pos.set(d.x, d.y, d.z); njChain(J); J.g.visible = true; J.cape.visible = false;
+    J.g.position.set(d.x, d.y + 0.2, d.z); J.g.rotation.set(-Math.PI / 2, 0, 0); J.hips.rotation.set(0, 0, 0); J.hips.position.y = 1.75;
+    for (const n of ['spine', 'head', 'elL', 'elR', 'hpL', 'hpR', 'knL', 'knR']) J[n].rotation.set(0, 0, 0); J.shL.rotation.set(0, 0, 0.7); J.shR.rotation.set(0, 0, -0.5);
+    if (!J.shroud) { J.shroud = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.04, 2.1), new THREE.MeshLambertMaterial({ color: 0x07070a })); scene.add(J.shroud); }
+    J.shroud.visible = true; J.shroud.position.set(d.x, d.y + 0.04, d.z - 0.7); return true;
+  }
+  if (J.shroud) J.shroud.visible = false;
+  if (NJ.wounded && NJ.hp > 220) NJ.wounded = false;
+  // gang members around him strike and shoot; he protects himself far better when he is not tied up in another fight
+  for (const e of THUGS.list) {
+    if (e.dead || e.tied) continue; e.njcd = (e.njcd ?? 1) - dt; if (e.njcd > 0) continue;
+    const q = dist2(e.pos, NJ.e.pos), gun = e.thug === 'gunner'; if (q > (gun ? 14 : 2.4) || Math.abs(e.pos.y - NJ.e.pos.y) > (gun ? 8 : 2)) continue;
+    e.njcd = gun ? 2.2 : 1.6; e.swing = 0.45;
+    if (Math.random() < (ARR.job ? 0.35 : 0.65)) { if (gun && !ARR.job && !NJ.act) NJ.act = { k: 'side flip', u: 0 }; continue; }   // dodged, or stopped by the suit
+    njHurt(gun ? 38 : e.thug === 'panga' || e.thug === 'ninja' ? 16 : 9); sfxAt(NJ.e.pos, 'hit'); if (NJ.dead) break;
+  }
+  return false;
+}
+MW.njHurt = njHurt; MW.njRevive = njRevive;
 
 // ---------- distance culling: hides whole top-level scene objects that are far away (small props sooner than big buildings), so draw calls stay low ----------
 const _cBox = new THREE.Box3(), _cSph = new THREE.Sphere(), CULL = { t: 0, n: 0, hid: 0 };

@@ -18,7 +18,7 @@ function arrRemove(e) {
 }
 function njHunt(dt, J, mode) {   // returns true while Nightjar is busy with a thug
   const n = NJ.e, p = n.pos; let j = ARR.job;
-  if (j && (j.e.dead || !enemies.includes(j.e) || mode === 'called')) { if (j.e.tied && !j.done) ARR.held.push(j.e); ARR.job = j = null; }
+  if (j && (j.e.dead || !enemies.includes(j.e) || mode === 'called' || NJ.wounded)) { if (j.e.tied && !j.done) ARR.held.push(j.e); ARR.job = j = null; }
   if (!j) {
     if (mode !== 'patrol' || (NJ.r && NJ.r.s !== 'run')) return false;
     let best = null, d = 70; for (const e of THUGS.list) { const q = dist2(e.pos, p); if (!e.dead && !e.tied && !(e.skip > NJ.t) && q < d) { d = q; best = e; } }
@@ -39,7 +39,8 @@ function njHunt(dt, J, mode) {   // returns true while Nightjar is busy with a t
     const T = { spine: [0.15, k === 0 ? -0.5 * w : k === 1 ? 0.5 * w : 0, 0], shL: [-0.75 - (k === 0 ? 1.2 * w : 0), 0, -0.1], shR: [-0.75 - (k === 1 ? 1.2 * w : 0), 0, 0.1], elL: [-1.9 + (k === 0 ? 1.9 * w : 0), 0, 0], elR: [-1.9 + (k === 1 ? 1.9 * w : 0), 0, 0], hpR: [k === 2 ? -1.6 * w : 0.05, 0, 0], hpL: [-0.2, 0, 0], knL: [0.3, 0, 0], knR: [k === 2 ? 0 : 0.2, 0, 0] };
     njPose(J, T, 0, dt, 1.68);
     e.mesh.rotation.x = -0.5 * (beat % 1 > 0.5 ? w : 0);
-    if (Math.floor(beat + 0.5) > j.hits) { j.hits++; sfxAt(e.pos, 'hit'); move(e, 'x', dx / d * 0.25); move(e, 'z', dz / d * 0.25); if (j.hits % 2 === 0) NJ.hp = Math.max(1, (NJ.hp || 300) - (e.thug === 'gunner' ? 12 : 5)); }
+    if (Math.floor(beat + 0.5) > j.hits) { j.hits++; sfxAt(e.pos, 'hit'); move(e, 'x', dx / d * 0.25); move(e, 'z', dz / d * 0.25); if (j.hits % 2 === 0) njHurt(e.thug === 'gunner' ? 12 : 5); }
+    if (ARR.job !== j) return true;
     if (j.hits >= 6) { arrBind(e, Math.random() < 0.5 ? 'cage' : 'bolas'); j.s = 'carry'; j.spot = arrSpot(p); }
     return true;
   }

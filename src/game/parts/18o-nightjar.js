@@ -119,16 +119,18 @@ function njRoof(dt, J, mode) {   // returns true while he is off the ground on h
 function nightjarTick(dt) {
   const e = NJ.e, want = njAwake();
   if (!NJ.base) { njBaseBuild(); e.pos.set(NJ.base.x, 0.2, NJ.base.z + 1); NJ.hp = 300; }
+  if (NJ.dead) NJ.on = true;
   if (want && !NJ.on) { if (NJ.call) e.pos.set(P.pos.x + 3, P.pos.y + 0.5, P.pos.z); e.vel.set(0, 0, 0); NJ.on = true; NJ.tx = e.pos.x; NJ.tz = e.pos.z; if (!NJ.g) NJ.g = njBuild(); NJ.g.last = null; }
   if (!want) NJ.on = false;
   if (!NJ.g) return; NJ.g.g.visible = NJ.g.cape.visible = NJ.on; if (!NJ.on) return;
   const J = NJ.g; dt = Math.min(dt, 0.05); NJ.t += dt;
   // where to go: stay by the player when called, otherwise patrol
   // night: run into town and patrol; before dawn: run home, rest on the cot and heal
-  const mode = NJ.call ? 'called' : njNight() ? 'patrol' : 'home'; if (mode !== NJ.mode) { NJ.mode = mode; NJ.stuck = 0; NJ.tx = e.pos.x; NJ.tz = e.pos.z; }
+  const mode = NJ.call ? 'called' : njNight() && !NJ.wounded ? 'patrol' : 'home'; if (mode !== NJ.mode) { NJ.mode = mode; NJ.stuck = 0; NJ.tx = e.pos.x; NJ.tz = e.pos.z; }
   if (mode === 'called') { NJ.tx = P.pos.x + 2; NJ.tz = P.pos.z + 1; }
   else if (mode === 'home') { NJ.tx = NJ.base.x; NJ.tz = NJ.base.z - 1; if (dist2(e.pos, NJ.base) < 6) NJ.hp = Math.min(300, NJ.hp + dt * 6); }
   else if (Math.hypot(NJ.tx - e.pos.x, NJ.tz - e.pos.z) < 2) { const c = dist2(P.pos, NJ.base) > 80 ? P.pos : { x: 0, z: 0 }; NJ.tx = c.x + (Math.random() - 0.5) * 80; NJ.tz = c.z + (Math.random() - 0.5) * 80; }
+  if (njLife(dt, J)) return;
   if (njHunt(dt, J, mode)) return;
   if (njRoof(dt, J, mode)) return;
   const dx = NJ.tx - e.pos.x, dz = NJ.tz - e.pos.z, d = Math.hypot(dx, dz), sp = NJ.act || d < 1.6 ? 0 : d > 40 ? 14 : d > 7 ? 6 : 2.6;
@@ -160,5 +162,5 @@ function nightjarTick(dt) {
   J.g.position.copy(e.pos); J.g.rotation.y = NJ.yaw;
   njCape(J, Math.min(dt, 0.025));
 }
-addEventListener('keydown', ev => { if (ev.code !== 'KeyJ' || MW.paused || /INPUT|TEXTAREA/.test(ev.target && ev.target.tagName)) return; if (ev.shiftKey && NJ.base) { P.pos.set(NJ.base.x, 1, NJ.base.z + 8); msg('🦉 You found the hidden base', 2600); return; } NJ.call = !NJ.call; NJ.on = false; msg(NJ.call ? '🌙 Nightjar is with you' : 'Nightjar slips back into the dark', 2600); });
+addEventListener('keydown', ev => { if (ev.code !== 'KeyJ' || MW.paused || /INPUT|TEXTAREA/.test(ev.target && ev.target.tagName)) return; if (ev.altKey) { njRevive(); msg('Nightjar lives again (testing)', 2500); return; } if (NJ.dead && !ev.shiftKey) { msg('Nightjar is gone', 2500); return; } if (ev.shiftKey && NJ.base) { P.pos.set(NJ.base.x, 1, NJ.base.z + 8); msg('🦉 You found the hidden base', 2600); return; } NJ.call = !NJ.call; NJ.on = false; msg(NJ.call ? '🌙 Nightjar is with you' : 'Nightjar slips back into the dark', 2600); });
 MW.nightjar = NJ;
