@@ -159,7 +159,7 @@ function spawnJob(job) {
 }
 function manageCitizens() {
   const cap = isTouch ? 30 : 64, target = Math.round(cap * (0.35 + 0.65 * dayLight));
-  for (let i = citizens.length - 1; i >= 0; i--) { const c = citizens[i]; if (c && !c.dead && dist2(c.pos, P.pos) > (c.hidden ? 160 : 140)) removeCitizen(c); }
+  for (let i = citizens.length - 1; i >= 0; i--) { const c = citizens[i]; if (c && !c.dead && !c.taken && dist2(c.pos, P.pos) > (c.hidden ? 160 : 140)) removeCitizen(c); }
   if (citizens.length > target + 2) { let f = null, fd = 0; for (const c of citizens) { const d = dist2(c.pos, P.pos); if (d > fd && !c.res) { fd = d; f = c; } } if (f && fd > 45) removeCitizen(f); }
   else if (citizens.length < target && citizens.length < 90) {
     const counts = {}; citizens.forEach(c => { counts[c.job] = (counts[c.job] || 0) + 1; });
@@ -254,7 +254,7 @@ if (moveToward(c, c.tgt, 4.2, dt) || c.t % 3 < dt) { if (c.inst) c.tgt.copy(inst
 function updateCitizens(dt) {
   citT -= dt; if (citT <= 0) { citT = 0.15; manageCitizens(); }
   for (let i = citizens.length - 1; i >= 0; i--) {
-    const c = citizens[i]; if (!c || c.dead) continue;
+    const c = citizens[i]; if (!c || c.dead || c.taken) continue;
     const px = c.pos.x, pz = c.pos.z; citizenStep(c, dt);
     if (c.fleeT > 0 || c.downT > 0) { c.lying = c.sit = false; c.yoff = c.indoor ? 0 : c.yoff; }
     if ((!c.indoor || c.fleeT > 0) && (c.pos.x !== px || c.pos.z !== pz) && navHit(c.pos.x, c.pos.z, 0.25) && !navHit(px, pz, 0.25)) { // walls stop people: slide along them

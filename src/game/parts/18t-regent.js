@@ -104,14 +104,16 @@ function rgSpawn(x, z) {
   Object.assign(e, { regent: true, R, ring, bolt, hp: 3000, ph: 0, cd: 3, slam: 0, ray: 0, alt: 14, nj: 1 });
   e.pos.y = 14; RG.e = e; msg('⚙️ The Brass Regent has landed!', 4000); return e;
 }
-function rgRemove() { const e = RG.e; if (!e) return; scene.remove(e.ring); scene.remove(e.bolt); arrRemove(e); RG.e = null; RG.leaving = 0; }
+function rgRemove() { const e = RG.e; if (!e) return; rgDrop(e); scene.remove(e.ring); scene.remove(e.bolt); arrRemove(e); RG.e = null; RG.leaving = 0; }
 function regentStep(e, dt) {
   // he hunts Nightjar; with no Nightjar to fight he prowls the town, and only turns on you if you get close
-  const nj = NJ.on && !NJ.dead && !NJ.wounded ? NJ.e : null, you = !nj && dist2(P.pos, e.pos) < 14;
+  const nj = NJ.on && !NJ.dead && !NJ.wounded && dist2(NJ.e.pos, e.pos) < 45 ? NJ.e : null, you = !nj && dist2(P.pos, e.pos) < 14;
+  if (nj && e.prey) rgDrop(e);
+  if (!nj && !you && !RG.leaving && rgRaid(e, dt)) return;
   if (!nj && !you && (!e.goal || Math.hypot(e.goal.x - e.pos.x, e.goal.z - e.pos.z) < 4)) e.goal = new V3((Math.random() - 0.5) * 160, 0, (Math.random() - 0.5) * 160);
   const foe = nj ? nj.pos : you ? P.pos : e.goal, dx = foe.x - e.pos.x, dz = foe.z - e.pos.z, d = Math.hypot(dx, dz) || 1, R = e.R;
   e.cd -= dt; e.ph += dt * 5;
-  if (e.hp < 700 && !RG.leaving) { RG.leaving = 0.01; msg('The Regent: "This is not over." He flies off to repair.', 4000); }
+  if (e.hp < 700 && !RG.leaving) { RG.leaving = 0.01; rgDrop(e); rgFree(); msg('The Regent: "This is not over." He flies off to repair.', 4000); }
   const fly = RG.leaving || d > 16 || (nj && nj.pos.y > 3), roof = njRoofAt(e.pos.x, e.pos.z);
   if (RG.leaving) { RG.leaving += dt; e.pos.y += 9 * dt; if (RG.leaving > 4) return rgRemove(); }
   else if (fly) { const goal = Math.max(roof + 3, foe.y + 2, 6); e.pos.y += Math.max(-9 * dt, Math.min(9 * dt, goal - e.pos.y)); const s = Math.min(d, 9 * dt); e.pos.x += dx / d * s; e.pos.z += dz / d * s; }
@@ -134,7 +136,7 @@ function regentStep(e, dt) {
   e.mesh.position.copy(e.pos); e.mesh.position.y -= hit && !fly ? 0.2 : 0; e.mesh.rotation.y = Math.atan2(dx, dz); e.mesh.rotation.x = fly && !RG.leaving ? 0.25 : 0;
 }
 function njDuel(dt, J) {   // returns true while Nightjar is fighting the Regent
-  const b = RG.e; if (!b || RG.leaving || NJ.wounded || b.dead) { NJ.duel = null; return false; }
+  const b = RG.e; if (!njSees() || NJ.wounded || b.dead) { NJ.duel = null; return false; }
   const n = NJ.e, p = n.pos, dx = b.pos.x - p.x, dz = b.pos.z - p.z, d = Math.hypot(dx, dz) || 1;
   if (ARR.job) { if (ARR.job.e.tied) ARR.held.push(ARR.job.e); ARR.job = null; }
   const D = NJ.duel || (NJ.duel = { t: 0, hits: 0 }); NJ.r = null; NJ.act = null; NJ.gliding = false; NJ.yaw = Math.atan2(dx, dz); njChain(J);
@@ -148,12 +150,46 @@ function njDuel(dt, J) {   // returns true while Nightjar is fighting the Regent
   if (Math.floor(beat + 0.5) > D.hits) { D.hits++; b.hp -= 55; sfxAt(b.pos, 'hit'); }
   return true;
 }
+// he hears a kidnapping from anywhere; otherwise he has to be close enough to see the Regent
+function njSees() { const b = RG.e; return !!b && !RG.leaving && (b.alarm || dist2(NJ.e.pos, b.pos) < 90); }
+// ---------- kidnapping: with no Nightjar in sight the Regent attacks townspeople and locks them in his lair ----------
+function rgLair() {
+  if (RG.lair) return RG.lair;
+  const spots = [[200, -200], [-200, -200], [200, 200], [-240, 60], [60, 260], [280, 0]];
+  const [x, z] = spots.find(([x, z]) => { for (const b of solids.values()) if (b.max.x > x - 5 && b.min.x < x + 5 && b.max.z > z - 5 && b.min.z < z + 5 && b.max.y > 0.5) return false; return true; }) || spots[0];
+  const g = new THREE.Group(), iron = new THREE.MeshLambertMaterial({ color: 0x3a3f46 });
+  for (let i = -4; i <= 4; i++) for (const [px, pz] of [[i, -4], [i, 4], [-4, i], [4, i]]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.15, 3, 0.15), iron); bar.position.set(px, 1.5, pz); g.add(bar); }
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(0.4, 40, 0.4), new THREE.MeshBasicMaterial({ color: 0x2fdc6a, transparent: true, opacity: 0.45 })); beam.position.y = 23; g.add(beam);
+  g.position.set(x, 0, z); scene.add(g); return RG.lair = { x, z, held: [] };
+}
+function rgDrop(e) { const c = e.prey; if (!c) return; e.prey = null; c.taken = false; c.pos.set(e.pos.x, 0, e.pos.z); c.g.position.copy(c.pos); c.g.rotation.x = 0; c.fleeT = 6; }
+function rgFree() { const L = RG.lair; if (!L || !L.held.length) return; const n = L.held.length; for (const h of L.held) { h.c.taken = false; h.c.pos.copy(h.from); h.c.g.position.copy(h.from); h.c.g.rotation.x = 0; } L.held = []; msg('🔓 ' + n + ' kidnapped ' + (n > 1 ? 'people are' : 'person is') + ' free', 3500); }
+function rgFly(e, x, y, z, dt) { const dx = x - e.pos.x, dz = z - e.pos.z, d = Math.hypot(dx, dz) || 1, s = Math.min(d, 11 * dt); e.pos.x += dx / d * s; e.pos.z += dz / d * s; e.pos.y += Math.max(-9 * dt, Math.min(9 * dt, Math.max(y, njRoofAt(e.pos.x, e.pos.z) + 3) - e.pos.y)); e.mesh.position.copy(e.pos); e.mesh.rotation.set(0.25, Math.atan2(dx, dz), 0); return d; }
+const rgTakeable = c => !c.dead && !c.taken && !c.hidden && !c.indoor && c.job !== 'kid';
+function rgRaid(e, dt) {   // returns true while he is after someone or carrying them off
+  const L = rgLair(); e.ring.visible = e.bolt.visible = false; e.slam = e.ray = 0;
+  if (e.prey) {
+    const c = e.prey, d = rgFly(e, L.x, 9, L.z, dt); c.pos.set(e.pos.x, Math.max(0, e.pos.y - 1.2), e.pos.z); c.g.position.copy(c.pos); c.g.rotation.x = -1.2;
+    if (d < 1) { const i = L.held.length; c.pos.set(L.x - 2 + (i % 3) * 2, 0, L.z - 1 + Math.floor(i / 3) * 2); c.g.position.copy(c.pos); c.g.rotation.x = 0; L.held.push({ c, from: e.from }); e.prey = null; e.rest = 8; }
+    return true;
+  }
+  if ((e.rest = (e.rest || 0) - dt) > 0 || L.held.length >= 4) return false;
+  let v = null, best = 90; for (const c of citizens) if (rgTakeable(c)) { const q = dist2(c.pos, e.pos); if (q < best) { best = q; v = c; } }
+  if (!v) return false;
+  if (rgFly(e, v.pos.x, 0, v.pos.z, dt) < 2.2 && e.pos.y < 4) {
+    sfxAt(e.pos, 'hit'); for (const c of citizens) if (rgTakeable(c) && dist2(c.pos, e.pos) < 7) { c.downT = 3; c.sit = false; citizenSay(c, pick(['Help!', 'Aaah!', 'Somebody stop him!'])); }
+    e.from = v.pos.clone(); v.taken = true; e.prey = v; e.alarm = true; if (!NJ.dead && !NJ.wounded) NJ.duty = 75; msg('🚨 The Regent has kidnapped someone! Look for the green beam', 4500);
+  }
+  return true;
+}
+MW.spawnRegent = rgSpawn;
 function regentTick(dt) {
+  if (RG.lair && RG.lair.held.length && dist2(P.pos, RG.lair) < 6) rgFree();
   if (RG.e && (RG.e.dead || !enemies.includes(RG.e))) RG.e = null;
   const night = dayLight < 0.3; if (night && !RG.night) RG.visited = false; RG.night = night;
   if (PL.on && PL.id !== 'harbor') return;
   if (!RG.e && night && !RG.visited && ARR.total >= 3) { RG.visited = true; rgStory(); rgSpawn(P.pos.x + 12, P.pos.z + 12); }
   if (RG.e && !night && !RG.call && !RG.leaving) RG.leaving = 0.01;
 }
-addEventListener('keydown', ev => { if (ev.code !== 'KeyK' || MW.paused || /INPUT|TEXTAREA/.test(ev.target && ev.target.tagName)) return; if (RG.e) { RG.call = false; rgRemove(); msg('The Regent leaves', 2000); } else { RG.call = true; if (ev.shiftKey) try { localStorage.removeItem('mw_regent_story'); } catch (_) {} rgStory(); const b = rgSpawn(P.pos.x + 8, P.pos.z + 8); if (!NJ.dead && !NJ.wounded && NJ.base && dist2(NJ.e.pos, b.pos) > 40) njSummon(b.pos.x - 14, b.pos.z - 6); } });
+addEventListener('keydown', ev => { if (ev.code !== 'KeyK' || MW.paused || /INPUT|TEXTAREA/.test(ev.target && ev.target.tagName)) return; if (RG.e) { RG.call = false; rgRemove(); msg('The Regent leaves', 2000); } else { RG.call = true; if (ev.shiftKey) try { localStorage.removeItem('mw_regent_story'); } catch (_) {} rgStory(); rgSpawn(P.pos.x + 8, P.pos.z + 8); } });
 MW.regent = RG; MW.rgSpawn = rgSpawn;
