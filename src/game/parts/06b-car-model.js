@@ -19,7 +19,7 @@ function cgeo(g, x, y, z, col) {
 }
 function taper(w, h, d, tx, tz) { const g = new THREE.BoxGeometry(w, h, d), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { p.setX(i, p.getX(i) * tx); p.setZ(i, p.getZ(i) * tz); } g.computeVertexNormals(); return g; }
 function mkCarModel(typeName, col, driver) {
-  return mkStructCar(typeName, col);
+  return mkDag(typeName, col) || mkStructCar(typeName, col);
   const T = CAR_TYPES[typeName] || CAR_TYPES.sedan, L = T.L, W = T.W, wr = T.wr, y0 = wr * 0.85, bh = T.bodyH;
   const body = [], glass = [], head = [], tail = [], g = new THREE.Group(), bodyG = new THREE.Group(), B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
   body.push(cgeo(B(W, bh, L), 0, y0 + bh / 2, 0, col));
@@ -76,6 +76,10 @@ function mkBikeModel(col) {
   bx(0.12, 0.5, 0.14, 0.12, 0.75, -0.05, 0x333344, R); bx(0.12, 0.5, 0.14, -0.12, 0.75, -0.05, 0x333344, R);
   bx(0.1, 0.1, 0.5, 0.2, 1.1, 0.3, 0xe0b48f, R); bx(0.1, 0.1, 0.5, -0.2, 1.1, 0.3, 0xe0b48f, R);
   R.visible = false;
+  // Daglas's boda replaces the old stick bike; the game's rider stays
+  body.children.filter(o => o !== R).forEach(o => body.remove(o));
+  const bd = DAG.boda, k = 1.45 / (bd.max[2] - bd.min[2]), frame = dagPart('boda', 'body', k, col); frame.position.y = -bd.min[1] * k; body.add(frame);
+  wheels.forEach((w, i) => { w.spin.clear(); w.spin.add(dagPart('boda', 'w' + i, k, null)); w.pivot.position.fromArray(bd.pos['w' + i]).multiplyScalar(k); w.pivot.position.y -= bd.min[1] * k; });
   return { g, body, wheels, wr: 0.36, rider: R };
 }
 function mkBike(x, z, h) {

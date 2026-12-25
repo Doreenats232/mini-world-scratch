@@ -18,6 +18,8 @@ const VEH_SPECS = {
   truck:         { file: 'truck',            len: 4.65, slim: 0.90, col: 0xc26e34 },
   truck_flat:    { file: 'truck_flat',       len: 4.55, slim: 0.90, col: 0x5d7a5c },
   garbage:       { file: 'garbage_truck',    len: 5.30, slim: 0.92, col: 0x3c9d58 },
+  matatu:        { file: 'van',              len: 5.40, slim: 0.90, col: 0xf4f4f4 },
+  bus:           { file: 'van',              len: 7.60, slim: 0.92, col: 0x0f7a4a },
   tractor:       { file: 'tractor',          len: 3.75, slim: 0.92, col: 0xe6b422 },
 };
 
@@ -25,6 +27,7 @@ const _VEH_CITY_POOL = [
   'sedan', 'sedan', 'sedan', 'sedan_sports', 'sedan_sports', 'hatch', 'hatch',
   'suv', 'suv', 'suv_luxury', 'taxi', 'taxi', 'van', 'truck', 'delivery',
   'truck_flat', 'delivery_flat', 'ambulance', 'firetruck', 'garbage', 'sport', 'race',
+  'matatu', 'matatu', 'matatu', 'bus', 'police',
 ];
 const _VEH_RICH_POOL = [
   'sedan_sports', 'sedan_sports', 'suv_luxury', 'suv_luxury', 'sport', 'race',

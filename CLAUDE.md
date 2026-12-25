@@ -10,3 +10,5 @@
 - ADMIN MODE: F9 or gear panel (`18zzzz-admin.js`). GRAPHICS: manual Low/Med/High is saved, auto-adjust is an opt-in checkbox.
 - Smoke test: `npm i --no-save jsdom && node scripts/smoke.mjs` (set `ONLY=regex` to run some steps).
 - CAR ENGINE/LIDS: `07f-car-engine.js`. `CARFEAT` says which vehicle types have a bonnet/boot (cab-over lorries have no bonnet, tractors no boot, the mid-engine sports car has its engine at the back). E at the front/back of a car opens the lid (G closes), boot opens the storage panel. Engine temperature `c.temp`, coolant `c.cool`; hot engines steam, lose power, and blow if you keep driving past ~128C. Water jugs (sinks are free or shop), repair kit, medkit (H) live in `BAG`.
+
+- DAGLAS MODELS: `06d2-daglas.js` draws the cars, boda and bed from `assets/daglas.json`, baked from his preview pages by `scripts/bake-daglas.cjs`. Tractor, sofa and dining set are the old ones.

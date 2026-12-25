@@ -8,7 +8,7 @@ function mkFurn(type, g) {
     case 'sofa': bx(g, 2.2, 0.45, 0.95, 0, 0.225, 0, 0x3a4a6b); bx(g, 2.2, 0.55, 0.22, 0, 0.72, -0.4, 0x2f3d5a); bx(g, 0.22, 0.32, 0.95, -1.1, 0.6, 0, 0x2f3d5a); bx(g, 0.22, 0.32, 0.95, 1.1, 0.6, 0, 0x2f3d5a); bx(g, 0.95, 0.12, 0.7, -0.5, 0.5, 0.1, 0x4a5d85); bx(g, 0.95, 0.12, 0.7, 0.5, 0.5, 0.1, 0x4a5d85); break;
     case 'tv': bx(g, 1.8, 0.5, 0.5, 0, 0.25, 0, 0x4a3320); bx(g, 1.5, 0.85, 0.07, 0, 1.0, 0.02, 0x0b0d12); g.userData.screen = bx(g, 1.4, 0.74, 0.02, 0, 1.0, 0.065, 0x1a3a5c); break;
     case 'ctable': bx(g, 1.2, 0.08, 0.6, 0, 0.42, 0, 0x5a3b22); for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(g, 0.07, 0.4, 0.07, sx * 0.52, 0.2, sz * 0.24, 0x3b2616); break;
-    case 'bed': bx(g, 1.8, 0.45, 1.9, 0, 0.225, 0, 0x6b4423); bx(g, 1.7, 0.22, 1.3, 0, 0.56, 0.3, 0xf2f2f2); bx(g, 1.0, 0.14, 0.4, 0, 0.7, -0.65, 0x4dabf7); bx(g, 1.8, 0.9, 0.12, 0, 0.7, -0.95, 0x6b4423); break;
+    case 'bed': dagBed(g); break;
     case 'table': bx(g, 1.8, 0.12, 1.2, 0, 0.85, 0, 0x9c6b3a); legs(0.8, 0.5, 0.85, 0x7a5230, 0.12); break;
     case 'chair': bx(g, 0.7, 0.1, 0.7, 0, 0.45, 0, 0x9c6b3a); bx(g, 0.7, 0.6, 0.1, 0, 0.8, -0.3, 0x9c6b3a); legs(0.28, 0.28, 0.45, 0x7a5230, 0.08); break;
     case 'lamp': bx(g, 0.5, 0.08, 0.5, 0, 0.04, 0, 0x333333); bx(g, 0.06, 1.5, 0.06, 0, 0.8, 0, 0x555555); { const sp = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe9a0 })); sp.position.y = 1.7; g.add(sp); g.userData.sph = sp.material; } break;

@@ -1,7 +1,7 @@
 // ---------- structured cars: hollow body with seats, sofa, dashboard, mirrors, engine bay and boot, sized for people ----------
 const CARSEE = new THREE.MeshStandardMaterial({ color: 0x9fc4dd, roughness: 0.05, metalness: 0.5, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
 const CARSPEC = { sedan: [4.6, 2.1, 1.85, 0.8], hatch: [4.1, 2.05, 1.88, 0.3], suv: [4.8, 2.2, 2.05, 0.35], sport: [4.5, 2.1, 1.72, 0.8] }; // length, width, roof height, boot
-const BIGCAR = ['ambulance', 'firetruck', 'delivery', 'delivery_flat', 'van', 'truck', 'truck_flat', 'garbage'];
+const BIGCAR = ['ambulance', 'firetruck', 'delivery', 'delivery_flat', 'van', 'truck', 'truck_flat', 'garbage', 'matatu', 'bus'];
 function mkStructCar(typeName, col) {
   const big = BIGCAR.includes(typeName), k = typeName === 'sport' || typeName === 'race' ? 'sport' : CARSPEC[typeName] ? typeName : big || /suv|tractor/.test(typeName) ? 'suv' : 'sedan';
   let [L, W, top] = CARSPEC[k]; if (big) { L = 5.6; top = 2.15; }

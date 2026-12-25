@@ -8,6 +8,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import URL_FERRARI from './assets/ferrari.glb?url';
 import URL_SOLDIER from './assets/soldier.glb?url';
+import DAG from './assets/daglas.json';
 export default function startGame() {
 
 const URL_CR = import.meta.glob('./assets/creatures/*.glb', { query: '?url', import: 'default', eager: true });
@@ -1203,7 +1204,7 @@ function cgeo(g, x, y, z, col) {
 }
 function taper(w, h, d, tx, tz) { const g = new THREE.BoxGeometry(w, h, d), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { p.setX(i, p.getX(i) * tx); p.setZ(i, p.getZ(i) * tz); } g.computeVertexNormals(); return g; }
 function mkCarModel(typeName, col, driver) {
-  return mkStructCar(typeName, col);
+  return mkDag(typeName, col) || mkStructCar(typeName, col);
   const T = CAR_TYPES[typeName] || CAR_TYPES.sedan, L = T.L, W = T.W, wr = T.wr, y0 = wr * 0.85, bh = T.bodyH;
   const body = [], glass = [], head = [], tail = [], g = new THREE.Group(), bodyG = new THREE.Group(), B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
   body.push(cgeo(B(W, bh, L), 0, y0 + bh / 2, 0, col));
@@ -1260,6 +1261,10 @@ function mkBikeModel(col) {
   bx(0.12, 0.5, 0.14, 0.12, 0.75, -0.05, 0x333344, R); bx(0.12, 0.5, 0.14, -0.12, 0.75, -0.05, 0x333344, R);
   bx(0.1, 0.1, 0.5, 0.2, 1.1, 0.3, 0xe0b48f, R); bx(0.1, 0.1, 0.5, -0.2, 1.1, 0.3, 0xe0b48f, R);
   R.visible = false;
+  // Daglas's boda replaces the old stick bike; the game's rider stays
+  body.children.filter(o => o !== R).forEach(o => body.remove(o));
+  const bd = DAG.boda, k = 1.45 / (bd.max[2] - bd.min[2]), frame = dagPart('boda', 'body', k, col); frame.position.y = -bd.min[1] * k; body.add(frame);
+  wheels.forEach((w, i) => { w.spin.clear(); w.spin.add(dagPart('boda', 'w' + i, k, null)); w.pivot.position.fromArray(bd.pos['w' + i]).multiplyScalar(k); w.pivot.position.y -= bd.min[1] * k; });
   return { g, body, wheels, wr: 0.36, rider: R };
 }
 function mkBike(x, z, h) {
@@ -1311,6 +1316,8 @@ const VEH_SPECS = {
   truck:         { file: 'truck',            len: 4.65, slim: 0.90, col: 0xc26e34 },
   truck_flat:    { file: 'truck_flat',       len: 4.55, slim: 0.90, col: 0x5d7a5c },
   garbage:       { file: 'garbage_truck',    len: 5.30, slim: 0.92, col: 0x3c9d58 },
+  matatu:        { file: 'van',              len: 5.40, slim: 0.90, col: 0xf4f4f4 },
+  bus:           { file: 'van',              len: 7.60, slim: 0.92, col: 0x0f7a4a },
   tractor:       { file: 'tractor',          len: 3.75, slim: 0.92, col: 0xe6b422 },
 };
 
@@ -1318,6 +1325,7 @@ const _VEH_CITY_POOL = [
   'sedan', 'sedan', 'sedan', 'sedan_sports', 'sedan_sports', 'hatch', 'hatch',
   'suv', 'suv', 'suv_luxury', 'taxi', 'taxi', 'van', 'truck', 'delivery',
   'truck_flat', 'delivery_flat', 'ambulance', 'firetruck', 'garbage', 'sport', 'race',
+  'matatu', 'matatu', 'matatu', 'bus', 'police',
 ];
 const _VEH_RICH_POOL = [
   'sedan_sports', 'sedan_sports', 'suv_luxury', 'suv_luxury', 'sport', 'race',
@@ -1368,7 +1376,7 @@ function mkGlbCarModel(typeName) {
 // ---------- structured cars: hollow body with seats, sofa, dashboard, mirrors, engine bay and boot, sized for people ----------
 const CARSEE = new THREE.MeshStandardMaterial({ color: 0x9fc4dd, roughness: 0.05, metalness: 0.5, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
 const CARSPEC = { sedan: [4.6, 2.1, 1.85, 0.8], hatch: [4.1, 2.05, 1.88, 0.3], suv: [4.8, 2.2, 2.05, 0.35], sport: [4.5, 2.1, 1.72, 0.8] }; // length, width, roof height, boot
-const BIGCAR = ['ambulance', 'firetruck', 'delivery', 'delivery_flat', 'van', 'truck', 'truck_flat', 'garbage'];
+const BIGCAR = ['ambulance', 'firetruck', 'delivery', 'delivery_flat', 'van', 'truck', 'truck_flat', 'garbage', 'matatu', 'bus'];
 function mkStructCar(typeName, col) {
   const big = BIGCAR.includes(typeName), k = typeName === 'sport' || typeName === 'race' ? 'sport' : CARSPEC[typeName] ? typeName : big || /suv|tractor/.test(typeName) ? 'suv' : 'sedan';
   let [L, W, top] = CARSPEC[k]; if (big) { L = 5.6; top = 2.15; }
@@ -1455,6 +1463,69 @@ function updateSoldiers(dt) {
     const th = e.mesh.rotation.y; e.aimT = Math.max(0, (e.aimT || 0) - dt);
     armGun(s, _gvE.set(Math.sin(th), 0, Math.cos(th)), 0, e.cop ? dist2(e.pos, P.pos) < 26 || e.aimT > 0 : e.aimT > 0, 'pistol');
   }
+}
+
+// ---------- Daglas's own vehicles and bed, baked from his preview pages by scripts/bake-daglas.cjs ----------
+const _dagGeo = {}, _dagMat = {};
+const _dagBytes = (s, A) => new A(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer);
+function dagGeos(name) {
+  if (_dagGeo[name]) return _dagGeo[name];
+  const out = {}, lin = new THREE.Color();
+  for (const part in DAG[name].G) out[part] = Object.entries(DAG[name].G[part]).map(([kind, b]) => {
+    const geo = new THREE.BufferGeometry(), c = Float32Array.from(_dagBytes(b.c, Uint8Array), v => v / 255);
+    for (let i = 0; i < c.length; i += 3) { lin.setRGB(c[i], c[i + 1], c[i + 2], THREE.SRGBColorSpace); c[i] = lin.r; c[i + 1] = lin.g; c[i + 2] = lin.b; }
+    geo.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(_dagBytes(b.p, Int16Array), v => v / 1000), 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(_dagBytes(b.n, Int8Array), 3, true));
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    if (b.u) geo.setAttribute('uv', new THREE.BufferAttribute(_dagBytes(b.u, Float32Array), 2));
+    geo.setIndex(new THREE.BufferAttribute(_dagBytes(b.i, Uint32Array), 1));
+    return [kind, geo];
+  });
+  return (_dagGeo[name] = out);
+}
+function dagMat(kind, tint) {
+  const key = kind + (kind === 'paint' && tint != null ? tint : '');
+  if (_dagMat[key]) return _dagMat[key];
+  let m;
+  if (kind === 'glass') m = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.3, roughness: 0.08, metalness: 0.5, depthWrite: false, side: THREE.DoubleSide });
+  else if (kind[0] === 'd') {                       // lettering and badges: replay the page's canvas drawing
+    const d = DAG.decals[+kind.slice(1)], cv = document.createElement('canvas'); cv.width = d.w; cv.height = d.h; const x = cv.getContext('2d');
+    for (const [k, ...a] of d.ops) { if (k === '=') x[a[0]] = a[1]; else if (typeof x[k] === 'function') x[k](...a); }
+    const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace;
+    m = new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.1, side: THREE.DoubleSide });
+  } else if (kind === 'paint' && tint != null) m = new THREE.MeshStandardMaterial({ color: tint, roughness: 0.3, metalness: 0.35, side: THREE.DoubleSide });
+  else m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25, side: THREE.DoubleSide });
+  return (_dagMat[key] = m);
+}
+function dagPart(name, part, s, tint) {
+  const g = new THREE.Group();
+  for (const [kind, geo] of dagGeos(name)[part] || []) { const m = new THREE.Mesh(geo, dagMat(kind, tint)); m.scale.setScalar(s); m.userData.sharedGeo = true; m.userData.sharedMat = true; if (kind === 'paint') m.userData.role = 'paint'; if (kind === 'glass') m.userData.role = 'glass'; g.add(m); }
+  return g;
+}
+// game type -> [his model, length in the world, recolour to the car's colour?]
+const DAGCARS = { sedan: ['family', 4.6, 1], sedan_sports: ['family', 4.6, 1], hatch: ['family', 4.2, 1], suv: ['suv', 4.8, 1], suv_luxury: ['suv', 4.9, 1],
+  sport: ['sports', 4.5, 1], race: ['sports', 4.5, 1], taxi: ['taxi', 4.6], police: ['police', 4.7], ambulance: ['ambulance', 5.6], firetruck: ['firetruck', 6.4],
+  van: ['van', 5.4, 1], delivery: ['van', 5.4, 1], delivery_flat: ['van', 5.4, 1], truck: ['lorry', 6.0, 1], truck_flat: ['lorry', 6.0, 1], garbage: ['lorry', 6.2, 1],
+  matatu: ['matatu', 5.4], bus: ['bus', 7.6] };
+function mkDag(typeName, col) {
+  const spec = DAGCARS[typeName]; if (!spec) return null;
+  const [name, L, recolour] = spec, d = DAG[name], s = L / (d.max[2] - d.min[2]), W = (d.max[0] - d.min[0]) * s;
+  const off = new THREE.Vector3(-(d.min[0] + d.max[0]) / 2, -d.min[1], -(d.min[2] + d.max[2]) / 2);
+  const tint = recolour ? col : null, g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const place = (part, parent) => { const p = dagPart(name, part, s, tint); p.position.fromArray(d.pos[part]).add(off).multiplyScalar(s); parent.add(p); return p; };
+  const main = dagPart(name, 'body', s, tint); main.position.copy(off).multiplyScalar(s); body.add(main);
+  const hood = place('hood', body), boot = place('trunk', body);
+  const trunk = ['family', 'suv', 'sports', 'taxi', 'police'].includes(name) ? boot : null;   // vans and lorries have rear doors, not a lifting boot
+  const doors = [['doorL', -1], ['doorR', 1]].map(([part, sx]) => ({ sx, pivot: place(part, body) }));
+  const wheels = d.front.map((front, i) => { const pivot = new THREE.Group(), spin = dagPart(name, 'w' + i, s, null); pivot.position.fromArray(d.pos['w' + i]).add(off).multiplyScalar(s); pivot.add(spin); g.add(pivot); return { pivot, spin, front: !!front }; });
+  g.add(new THREE.Mesh(new THREE.PlaneGeometry(2.6, 6).rotateX(-Math.PI / 2).translate(0, 0.05, L / 2 + 3.3), CARBEAM), new THREE.Mesh(new THREE.PlaneGeometry(W + 0.5, L + 0.5).rotateX(-Math.PI / 2).translate(0, 0.045, 0), CARSHADOW));
+  CAR_TYPES[typeName] = { ...(CAR_TYPES[typeName] || CAR_TYPES.sedan), L, W, hoodL: L * 0.25 };
+  return { g, body, wheels, wr: d.wr * s, hood, trunk, doors };
+}
+// the bed, sized to the old bed's footprint (headboard at -z as before)
+function dagBed(g) {
+  const d = DAG.bed, sx = 1.8 / (d.max[0] - d.min[0]), sz = 1.95 / (d.max[2] - d.min[2]), bed = dagPart('bed', 'body', 1, null);
+  bed.scale.set(sx, sx, sz); bed.position.set(-(d.min[0] + d.max[0]) / 2 * sx, -d.min[1] * sx, -(d.min[2] + d.max[2]) / 2 * sz); g.add(bed);
 }
 
 // ---------- third-person view: you see your own soldier walk, run and walk up to a car door before getting in (V toggles) ----------
@@ -3004,7 +3075,7 @@ function mkFurn(type, g) {
     case 'sofa': bx(g, 2.2, 0.45, 0.95, 0, 0.225, 0, 0x3a4a6b); bx(g, 2.2, 0.55, 0.22, 0, 0.72, -0.4, 0x2f3d5a); bx(g, 0.22, 0.32, 0.95, -1.1, 0.6, 0, 0x2f3d5a); bx(g, 0.22, 0.32, 0.95, 1.1, 0.6, 0, 0x2f3d5a); bx(g, 0.95, 0.12, 0.7, -0.5, 0.5, 0.1, 0x4a5d85); bx(g, 0.95, 0.12, 0.7, 0.5, 0.5, 0.1, 0x4a5d85); break;
     case 'tv': bx(g, 1.8, 0.5, 0.5, 0, 0.25, 0, 0x4a3320); bx(g, 1.5, 0.85, 0.07, 0, 1.0, 0.02, 0x0b0d12); g.userData.screen = bx(g, 1.4, 0.74, 0.02, 0, 1.0, 0.065, 0x1a3a5c); break;
     case 'ctable': bx(g, 1.2, 0.08, 0.6, 0, 0.42, 0, 0x5a3b22); for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(g, 0.07, 0.4, 0.07, sx * 0.52, 0.2, sz * 0.24, 0x3b2616); break;
-    case 'bed': bx(g, 1.8, 0.45, 1.9, 0, 0.225, 0, 0x6b4423); bx(g, 1.7, 0.22, 1.3, 0, 0.56, 0.3, 0xf2f2f2); bx(g, 1.0, 0.14, 0.4, 0, 0.7, -0.65, 0x4dabf7); bx(g, 1.8, 0.9, 0.12, 0, 0.7, -0.95, 0x6b4423); break;
+    case 'bed': dagBed(g); break;
     case 'table': bx(g, 1.8, 0.12, 1.2, 0, 0.85, 0, 0x9c6b3a); legs(0.8, 0.5, 0.85, 0x7a5230, 0.12); break;
     case 'chair': bx(g, 0.7, 0.1, 0.7, 0, 0.45, 0, 0x9c6b3a); bx(g, 0.7, 0.6, 0.1, 0, 0.8, -0.3, 0x9c6b3a); legs(0.28, 0.28, 0.45, 0x7a5230, 0.08); break;
     case 'lamp': bx(g, 0.5, 0.08, 0.5, 0, 0.04, 0, 0x333333); bx(g, 0.06, 1.5, 0.06, 0, 0.8, 0, 0x555555); { const sp = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe9a0 })); sp.position.y = 1.7; g.add(sp); g.userData.sph = sp.material; } break;
