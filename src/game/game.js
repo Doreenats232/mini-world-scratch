@@ -7112,10 +7112,10 @@ function gnStep(e, dt) {
   if (e.prey) goal = e.prey.pos; else if (dist2(P.pos, e.pos) > 4) goal = P.pos;
   const d = goal ? Math.hypot(goal.x - e.pos.x, goal.z - e.pos.z) : 0;
   if (e.prey && d < 3.5) {
-    const c = e.prey; e.cast += dt; c.taken = true; c.g.position.y = Math.min(1.4, e.cast * 0.8);
-    if (e.cast > 2) { const from = c.pos.clone(); c.g.position.y = 0.3; c.g.rotation.x = -1.45; const H = gnShadow(); H.g.position.set(c.pos.x, 0, c.pos.z); GN.souls.push({ c, H, from, cd: 1 }); e.prey = null; e.cast = 0; e.cd = 8; msg('👻 A soul rises as his shadow (' + GN.souls.length + '/6)', 3000); }
+    const c = e.prey; e.cast += dt; c.taken = true; c.g.position.y = Math.min(1.4, e.cast * 1.6);
+    if (e.cast > 1) { const from = c.pos.clone(); c.g.position.y = 0.3; c.g.rotation.x = -1.45; const H = gnShadow(); H.g.position.set(c.pos.x, 0, c.pos.z); GN.souls.push({ c, H, from, cd: 1 }); e.prey = null; e.cast = 0; e.cd = 3; msg('👻 A soul rises as his shadow (' + GN.souls.length + '/6)', 3000); }
   } else if (goal && d > 2.5) {
-    const s = Math.min(d, 4.5 * dt); e.pos.x += (goal.x - e.pos.x) / d * s; e.pos.z += (goal.z - e.pos.z) / d * s; mv = 1;
+    const s = Math.min(d, 9 * dt); e.pos.x += (goal.x - e.pos.x) / d * s; e.pos.z += (goal.z - e.pos.z) / d * s; mv = 1;
     e.pos.y += (Math.max(0, njRoofAt(e.pos.x, e.pos.z)) - e.pos.y) * Math.min(1, dt * 3);
   }
   e.mesh.position.copy(e.pos); if (goal) e.mesh.rotation.y = Math.atan2(goal.x - e.pos.x, goal.z - e.pos.z);
@@ -7124,8 +7124,8 @@ function gnStep(e, dt) {
   GN.souls.forEach((s, i) => {
     const g = s.H.g, hunt = dist2(P.pos, g.position) < 12 && !inCar, a = i * 1.05, tx = hunt ? P.pos.x : e.pos.x + Math.cos(a) * 3, tz = hunt ? P.pos.z : e.pos.z + Math.sin(a) * 3;
     const dx = tx - g.position.x, dz = tz - g.position.z, q = Math.hypot(dx, dz), go = q > (hunt ? 1.4 : 0.4);
-    if (go) { const v = Math.min(q, (hunt ? 3.5 : 5) * dt); g.position.x += dx / q * v; g.position.z += dz / q * v; g.rotation.y = Math.atan2(dx, dz); }
-    const w = go ? Math.sin(t * 9 + i) * 0.7 : 0; s.H.lL.rotation.x = w; s.H.lR.rotation.x = -w; s.H.aL.rotation.x = -w;
+    if (go) { const v = Math.min(q, (hunt ? 7 : 10) * dt); g.position.x += dx / q * v; g.position.z += dz / q * v; g.rotation.y = Math.atan2(dx, dz); }
+    const w = go ? Math.sin(t * 15 + i) * 0.7 : 0; s.H.lL.rotation.x = w; s.H.lR.rotation.x = -w; s.H.aL.rotation.x = -w;
     s.cd -= dt; const stab = hunt && !go; s.H.aR.rotation.x = stab ? -1.4 + Math.sin(t * 8) * 0.6 : w;
     if (stab && s.cd <= 0) { s.cd = 2.5; P.hp = Math.max(1, P.hp - 3); hud(); }
   });
