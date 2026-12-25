@@ -10,13 +10,15 @@ function el(){const ops=[];const ctx=new Proxy({},{get:(t,k)=>(...a)=>{ops.push(
 T.WebGLRenderer=function(){return{shadowMap:{},domElement:el(),setSize(){},setPixelRatio(){},render(){}}};
 T.PMREMGenerator=function(){const t={texture:null};return{fromScene:()=>t,compileEquirectangularShader(){},dispose(){}}};
 SRC.boda=O+'3D_Boda_Boda';
+SRC.tractor=O+'3D_Tractor';SRC.trailer=O+'3D_Tractor';
 for(const [name,file] of Object.entries(SRC)){
  const h=fs.readFileSync(file+'.html','utf8'),a=h.lastIndexOf('<script'),code=h.slice(h.indexOf('>',a)+1,h.lastIndexOf('</script>'));
  const ids={};for(const m of h.matchAll(/id="(\w+)"/g))ids[m[1]]=el();
  const env=Object.assign({THREE:T,document:{createElement:el,body:el(),querySelectorAll:()=>[],getElementById:i=>ids[i],querySelector:()=>el(),addEventListener(){}},window:{},innerWidth:400,innerHeight:800,devicePixelRatio:1,localStorage:{getItem:()=>null,setItem(){}},addEventListener(){},requestAnimationFrame(){},dispatchEvent(){},performance:{now:()=>0},CustomEvent:function(){},AudioContext:function(){},navigator:{}},ids);
  const want=name=='bed'?'(drape(0,0,0,0),{root:bed,parts:{}})':'{root:car,paint,wheels,parts:{hood:bonnet,trunk:boot,doorL:doors.find(d=>d.side<0).g,doorR:doors.find(d=>d.side>0).g}}';
  const W2=name=='boda'?'(rider.visible=false,pass.visible=false,{root:bike,paint,wheels:[front,rear].map((w,i)=>({s:w.s,front:!i})),parts:{}})':want;
- const r=new Function(...Object.keys(env),/\}\)\(\);\s*$/.test(code)?code.replace(/\}\)\(\);\s*$/,';globalThis.__B='+W2+'})();')+';return globalThis.__B':code+';return '+W2)(...Object.values(env));
+ const W3=name=='tractor'?'{root:car,paint,wheels,parts:{driver:man}}':name=='trailer'?'{root:trailer,parts:{}}':W2;
+ const r=new Function(...Object.keys(env),/\}\)\(\);\s*$/.test(code)?code.replace(/\}\)\(\);\s*$/,';globalThis.__B='+W3+'})();')+';return globalThis.__B':code+';return '+W3)(...Object.values(env));
  out[name]=bake(r);console.log(name,JSON.stringify(out[name]).length)}
 function bake({root,paint,wheels=[],parts}){
  root.updateMatrixWorld(true);const bb=new T.Box3(),meshes=[];
@@ -36,7 +38,7 @@ function bake({root,paint,wheels=[],parts}){
  const enc=(A,x)=>Buffer.from(new A(x).buffer).toString('base64');
  for(const k in G)for(const t in G[k]){const b=G[k][t];G[k][t]={p:enc(Int16Array,b.p.map(v=>Math.round(v*1000))),n:enc(Int8Array,b.n.map(v=>Math.round(v*127))),c:enc(Uint8Array,b.c.map(v=>Math.round(v*255))),u:b.u.length?enc(Float32Array,b.u):'',i:enc(Uint32Array,b.i)}}
  const w0=wheels[0]&&new T.Box3().setFromObject(wheels[0].s);
- return {min:bb.min.toArray(),max:bb.max.toArray(),wr:w0?(w0.max.y-w0.min.y)/2:0,pos:Object.fromEntries(Object.entries(pos).map(([k,v])=>[k,v.toArray()])),front:wheels.map(w=>w.front?1:0),paint:paint?paint.color.getHex():0,G}}
+ return {org:root.position.toArray(),min:bb.min.toArray(),max:bb.max.toArray(),wr:w0?(w0.max.y-w0.min.y)/2:0,pos:Object.fromEntries(Object.entries(pos).map(([k,v])=>[k,v.toArray()])),front:wheels.map(w=>w.front?1:0),paint:paint?paint.color.getHex():0,G}}
 function dec(c){const s=JSON.stringify({w:c.width,h:c.height,ops:c.ops});let i=decals.indexOf(s);if(i<0)i=decals.push(s)-1;return i}
 out.decals=decals.map(JSON.parse);
 fs.writeFileSync('/home/claude/game/src/game/assets/daglas.json',JSON.stringify(out));

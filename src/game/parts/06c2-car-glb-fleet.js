@@ -35,7 +35,7 @@ const _VEH_RICH_POOL = [
 ];
 const _VEH_SLUM_POOL = [
   'sedan', 'hatch', 'van', 'truck', 'truck_flat', 'delivery_flat', 'taxi',
-  'tractor', 'tractor', 'garbage', 'suv',
+  'garbage', 'suv',
 ];
 
 function pickCarType(x, z) {

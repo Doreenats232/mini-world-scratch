@@ -40,7 +40,7 @@ function dagPart(name, part, s, tint) {
 const DAGCARS = { sedan: ['family', 4.6, 1], sedan_sports: ['family', 4.6, 1], hatch: ['family', 4.2, 1], suv: ['suv', 4.8, 1], suv_luxury: ['suv', 4.9, 1],
   sport: ['sports', 4.5, 1], race: ['sports', 4.5, 1], taxi: ['taxi', 4.6], police: ['police', 4.7], ambulance: ['ambulance', 5.6], firetruck: ['firetruck', 6.4],
   van: ['van', 5.4, 1], delivery: ['van', 5.4, 1], delivery_flat: ['van', 5.4, 1], truck: ['lorry', 6.0, 1], truck_flat: ['lorry', 6.0, 1], garbage: ['lorry', 6.2, 1],
-  matatu: ['matatu', 5.4], bus: ['bus', 7.6] };
+  matatu: ['matatu', 5.4], bus: ['bus', 7.6], tractor: ['tractor', 5.0] };
 function mkDag(typeName, col) {
   const spec = DAGCARS[typeName]; if (!spec) return null;
   const [name, L, recolour] = spec, d = DAG[name], s = L / (d.max[2] - d.min[2]), W = (d.max[0] - d.min[0]) * s;
@@ -48,9 +48,10 @@ function mkDag(typeName, col) {
   const tint = recolour ? col : null, g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const place = (part, parent) => { const p = dagPart(name, part, s, tint); p.position.fromArray(d.pos[part]).add(off).multiplyScalar(s); parent.add(p); return p; };
   const main = dagPart(name, 'body', s, tint); main.position.copy(off).multiplyScalar(s); body.add(main);
-  const hood = place('hood', body), boot = place('trunk', body);
+  const hood = d.pos.hood ? place('hood', body) : null, boot = d.pos.trunk ? place('trunk', body) : null;
+  if (d.pos.driver) place('driver', body);
   const trunk = ['family', 'suv', 'sports', 'taxi', 'police'].includes(name) ? boot : null;   // vans and lorries have rear doors, not a lifting boot
-  const doors = [['doorL', -1], ['doorR', 1]].map(([part, sx]) => ({ sx, pivot: place(part, body) }));
+  const doors = [['doorL', -1], ['doorR', 1]].filter(([p]) => d.pos[p]).map(([part, sx]) => ({ sx, pivot: place(part, body) }));
   const wheels = d.front.map((front, i) => { const pivot = new THREE.Group(), spin = dagPart(name, 'w' + i, s, null); pivot.position.fromArray(d.pos['w' + i]).add(off).multiplyScalar(s); pivot.add(spin); g.add(pivot); return { pivot, spin, front: !!front }; });
   g.add(new THREE.Mesh(new THREE.PlaneGeometry(2.6, 6).rotateX(-Math.PI / 2).translate(0, 0.05, L / 2 + 3.3), CARBEAM), new THREE.Mesh(new THREE.PlaneGeometry(W + 0.5, L + 0.5).rotateX(-Math.PI / 2).translate(0, 0.045, 0), CARSHADOW));
   CAR_TYPES[typeName] = { ...(CAR_TYPES[typeName] || CAR_TYPES.sedan), L, W, hoodL: L * 0.25 };
