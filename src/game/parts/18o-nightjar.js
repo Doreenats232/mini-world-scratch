@@ -125,7 +125,7 @@ function nightjarTick(dt) {
   if (!NJ.g) return; NJ.g.g.visible = NJ.g.cape.visible = NJ.on; if (!NJ.on) return;
   const J = NJ.g; dt = Math.min(dt, 0.05); NJ.t += dt;
   // his own job: patrol at night; if called by day, search for crimes for a while, then go back to base
-  const foe = njSees() ? RG.e : null;
+  const foe = njSees() ? njBoss() : null;
   if (NJ.duty > 0 && !ARR.job && !foe) { NJ.duty -= dt; if (NJ.duty <= 0 && !njNight() && !NJ.dead) msg('🦉 Nightjar found no trouble and heads back to base', 3000); }
   const mode = !NJ.wounded && (foe || njNight() || NJ.duty > 0) ? 'patrol' : 'home'; if (mode !== NJ.mode) { NJ.mode = mode; NJ.stuck = 0; NJ.tx = e.pos.x; NJ.tz = e.pos.z; }
   if (mode === 'home') { NJ.tx = NJ.base.x; NJ.tz = NJ.base.z - 1; if (dist2(e.pos, NJ.base) < 6) NJ.hp = Math.min(300, NJ.hp + dt * 6); }

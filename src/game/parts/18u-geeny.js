@@ -123,8 +123,55 @@ function gnShadow() {
 function gnSpawn(x, z) {
   mkEnemy.plain = true; mkEnemy(x, z); mkEnemy.plain = false;
   const e = enemies[enemies.length - 1]; e.mesh.children.forEach(m => { m.visible = false; m.scale.multiplyScalar(1.6); });
-  const R = gnBuild(); e.mesh.add(R.G); Object.assign(e, { gn: true, R, hp: 2500, cd: 4, cast: 0, prey: null });
+  const R = gnBuild(); e.mesh.add(R.G); Object.assign(e, { gn: true, R, hp: 6000, pw: 1.5, pn: 0, power: null, cd: 4, cast: 0, prey: null });
   GN.e = e; msg('🧞 The sky turns red… Mr Geeny has come for souls', 4500); return e;
+}
+const GNFX = [];
+function gnFx(mesh, life, up) { scene.add(mesh); GNFX.push({ mesh, t: 0, life, up }); return mesh; }
+const gnGlow = (c, o = 0.85) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+function gnRing(p, c, size, y = 0.2) { const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 6, 40), gnGlow(c)); m.rotation.x = Math.PI / 2; m.position.set(p.x, p.y + y, p.z); gnFx(m, 0.9, (o, k) => { o.scale.setScalar(1 + k * size); o.material.opacity = 1 - k; }); }
+function gnBits(p, c, n) { for (let i = 0; i < n; i++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.12 + Math.random() * 0.18), gnGlow(c)); m.position.set(p.x, p.y + 0.6, p.z); const v = new V3((Math.random() - 0.5) * 12, Math.random() * 9, (Math.random() - 0.5) * 12); gnFx(m, 0.8 + Math.random() * 0.6, (o, k, dt) => { v.y -= 12 * dt; o.position.addScaledVector(v, dt); o.material.opacity = 1 - k; }); } }
+function gnFlash() { if (!GN.veil) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(transparent 35%, #a00000);opacity:0;transition:opacity .4s'; document.body.appendChild(d); GN.veil = d; } GN.veil.style.opacity = 0.75; GN.red = 1.6; }
+function gnPeople(at, r) { return citizens.filter(c => rgTakeable(c) && dist2(c.pos, at) < r); }
+function gnHarm(at, r, dmg) {   // everyone else near the blast: thugs, you and Nightjar
+  for (const t of THUGS.list) if (!t.dead && !t.tied && dist2(t.pos, at) < r) damageEnemy(t, 45, true);
+  if (dist2(P.pos, at) < r && !inCar) { P.hp = Math.max(1, P.hp - dmg); hud(); }
+  if (NJ.on && !NJ.dead && dist2(NJ.e.pos, at) < r) njHurt(dmg);
+}
+function gnHold(c, life, up) {   // pin a townsperson for a moment, then let them go
+  c.taken = true; const sy = c.g.scale.y, y = c.pos.y, m = new THREE.Group(); let done = false;
+  gnFx(m, life, (o, k, dt) => { up(c, k, dt, y, sy); if (k >= 1 && !done) { done = true; c.taken = false; c.g.scale.y = sy; c.g.position.y = y; c.g.rotation.x = 0; c.fleeT = 6; } });
+}
+const GN_POWERS = [
+  ['SAND PIT', (e, at) => {
+    for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(i * 1.6 + 0.3, i * 1.6 + 1.7, 40), new THREE.MeshLambertMaterial({ color: [0x6b4a1e, 0x946a2c, 0xc9973f, 0xe6c372][i], side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.set(at.x, at.y + 0.08 + i * 0.01, at.z); gnFx(m, 4, (o, k, dt) => { o.rotation.z += dt * (5 - i); o.scale.setScalar(Math.max(0.01, Math.min(1, k * 6, (1 - k) * 6))); }); }
+    for (const c of gnPeople(at, 7)) gnHold(c, 4, (c, k, dt, y) => { c.g.position.y = y - Math.min(1, k * 1.6, (1 - k) * 4) * 1.5; c.g.rotation.y += dt * 4; });
+    gnBits(at, 0xe6c372, 40); gnHarm(at, 7, 18); }],
+  ['GRAVITY CURSE', (e, at) => {
+    for (const h of [0.2, 1.5, 3]) gnRing(at, 0x8844ff, 11, h);
+    for (const c of gnPeople(at, 11)) { gnRing(c.pos, 0x6688ff, 1.5); gnHold(c, 3, (c, k, dt, y, sy) => { c.g.scale.y = sy * (k < 0.85 ? 0.4 : 1); }); }
+    gnHarm(at, 11, 22); }],
+  ['THUNDER BOMB', (e, at) => {
+    const from = new V3(e.pos.x, e.pos.y + 6, e.pos.z), to = at.clone(), orb = new THREE.Mesh(new THREE.IcosahedronGeometry(1.2, 1), gnGlow(0xff6a00)); let hit = false; orb.position.copy(from);
+    gnFx(orb, 1.2, (o, k) => { const u = Math.max(0, (k - 0.55) / 0.4); o.position.lerpVectors(from, to, Math.min(1, u * u)); o.scale.setScalar(0.2 + Math.min(1, k * 2));
+      if (u >= 1 && !hit) { hit = true; o.visible = false; gnFlash(); gnRing(to, 0xffaa33, 12); gnRing(to, 0xffffff, 7, 1); gnBits(to, 0xffaa22, 60);
+        let p = new V3(to.x, to.y + 22, to.z); for (let i = 1; i <= 8; i++) { const q = new V3(to.x + (i < 8 ? Math.random() * 3 - 1.5 : 0), to.y + 22 - i * 2.75, to.z + (i < 8 ? Math.random() * 3 - 1.5 : 0)), b = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, p.distanceTo(q)), gnGlow(0xaaddff)); b.position.copy(p).add(q).multiplyScalar(0.5); b.lookAt(q); gnFx(b, 0.35, () => {}); p = q; }
+        for (const c of gnPeople(to, 9)) { c.downT = 4; c.sit = false; citizenSay(c, pick(['Aaah!', 'Run!', 'Help us!'])); } gnHarm(to, 9, 30); } }); }],
+  ['SOUL HARVEST', (e) => {
+    const list = gnPeople(e.pos, 18).slice(0, Math.min(3, 6 - GN.souls.length));
+    for (const c of list) { const from = c.pos.clone(); c.taken = true; c.g.rotation.x = -1.45; c.g.position.y = 0.3; const H = gnShadow(); H.g.position.set(c.pos.x, 0, c.pos.z); GN.souls.push({ c, H, from, cd: 1 }); gnRing(c.pos, 0xa855ff, 3); gnBits(c.pos, 0xa855ff, 20); } }]
+];
+function gnUlt(e, dt) {   // returns true while he is casting a great power
+  if (e.power) { e.power.t += dt; if (e.power.t < 1) return true; const [name, run] = GN_POWERS[e.power.i]; run(e, e.power.at); gnFlash(); e.power = null; e.pw = 4; return false; }
+  if ((e.pw -= dt) > 0 || e.cast) return false;
+  const nj = NJ.on && !NJ.dead && dist2(NJ.e.pos, e.pos) < 30 ? NJ.e.pos : null, c = gnPeople(e.pos, 30)[0];
+  const t = nj || (dist2(P.pos, e.pos) < 30 ? P.pos : c && c.pos); if (!t) return false;
+  const i = e.pn++ % GN_POWERS.length; e.power = { i, t: 0, at: t.clone() }; e.alarm = true; if (!NJ.dead && !NJ.wounded) NJ.duty = 90;
+  msg('🔥 Mr Geeny unleashes ' + GN_POWERS[i][0] + '!', 3000); gnRing(e.pos, 0xff2200, 5); gnBits(e.pos, 0xff3300, 25); return true;
+}
+function gnFxTick(dt) {
+  for (let i = GNFX.length - 1; i >= 0; i--) { const f = GNFX[i]; f.t += dt; const k = Math.min(1, f.t / f.life); f.up(f.mesh, k, dt); if (k >= 1) { scene.remove(f.mesh); GNFX.splice(i, 1); } }
+  if (GN.veil && GN.red > 0 && (GN.red -= dt) <= 0) GN.veil.style.opacity = 0;
 }
 function gnFree() {
   for (const s of GN.souls) { scene.remove(s.H.g); const c = s.c; c.taken = false; c.g.rotation.x = 0; c.pos.copy(s.from); c.g.position.copy(s.from); }
@@ -135,7 +182,8 @@ function gnStep(e, dt) {
   const t = performance.now() / 1000, near = dist2(P.pos, e.pos) < 10 && !inCar;
   let goal = null, mv = 0;
   e.cd -= dt;
-  if (e.hp < 500) { msg('Mr Geeny: "You have not seen the last of me!"', 4000); return gnRemove(); }
+  if (gnUlt(e, dt)) { e.mesh.position.copy(e.pos); e.R.step(dt, t, 0, 0, true); return; }
+  if (e.hp < 800) { msg('Mr Geeny: "You have not seen the last of me!"', 4000); return gnRemove(); }
   if (!e.prey && e.cd <= 0 && GN.souls.length < 6) { let best = 400; for (const c of citizens) if (rgTakeable(c)) { const q = dist2(c.pos, e.pos); if (q < best) { best = q; e.prey = c; } } }
   if (e.prey && !e.cast && !rgTakeable(e.prey)) e.prey = null;
   if (e.prey) goal = e.prey.pos; else if (dist2(P.pos, e.pos) > 4) goal = P.pos;
@@ -160,6 +208,7 @@ function gnStep(e, dt) {
   });
 }
 function geenyTick(dt) {
+  gnFxTick(dt);
   if (GN.e && (GN.e.dead || !enemies.includes(GN.e))) { GN.e = null; gnFree(); msg('Mr Geeny is defeated!', 4000); }
   const night = dayLight < 0.3; if (night && !GN.night) { GN.visited = false; GN.wait = 0; } GN.night = night;
   if (PL.on) return;

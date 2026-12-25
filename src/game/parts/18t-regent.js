@@ -136,7 +136,7 @@ function regentStep(e, dt) {
   e.mesh.position.copy(e.pos); e.mesh.position.y -= hit && !fly ? 0.2 : 0; e.mesh.rotation.y = Math.atan2(dx, dz); e.mesh.rotation.x = fly && !RG.leaving ? 0.25 : 0;
 }
 function njDuel(dt, J) {   // returns true while Nightjar is fighting the Regent
-  const b = RG.e; if (!njSees() || NJ.wounded || b.dead) { NJ.duel = null; return false; }
+  const b = njBoss(); if (!njSees() || NJ.wounded || b.dead) { NJ.duel = null; return false; }
   const n = NJ.e, p = n.pos, dx = b.pos.x - p.x, dz = b.pos.z - p.z, d = Math.hypot(dx, dz) || 1;
   if (ARR.job) { if (ARR.job.e.tied) ARR.held.push(ARR.job.e); ARR.job = null; }
   const D = NJ.duel || (NJ.duel = { t: 0, hits: 0 }); NJ.r = null; NJ.act = null; NJ.gliding = false; NJ.yaw = Math.atan2(dx, dz); njChain(J);
@@ -151,7 +151,8 @@ function njDuel(dt, J) {   // returns true while Nightjar is fighting the Regent
   return true;
 }
 // he hears a kidnapping from anywhere; otherwise he has to be close enough to see the Regent
-function njSees() { const b = RG.e; return !!b && !RG.leaving && (b.alarm || dist2(NJ.e.pos, b.pos) < 90); }
+const njBoss = () => RG.e || GN.e;
+function njSees() { const b = njBoss(); return !!b && !(b === RG.e && RG.leaving) && (b.alarm || dist2(NJ.e.pos, b.pos) < 90); }
 // ---------- kidnapping: with no Nightjar in sight the Regent attacks townspeople and locks them in his lair ----------
 function rgLair() {
   if (RG.lair) return RG.lair;
