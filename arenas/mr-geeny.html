@@ -1,0 +1,565 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Mr Geeny Arena</title>
+<meta name="claude:search" content="A 3D power-testing arena for Mr Geeny, an original armoured genie villain with horns and a smoke tail. Move him around and use six magic powers on fighters.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;overflow:hidden;background:#171033;color:#fff;font-family:system-ui,sans-serif;user-select:none}
+canvas{display:block;touch-action:none}
+#msg{position:absolute;left:10px;right:10px;top:calc(8px + env(safe-area-inset-top,0px));text-shadow:0 1px 4px #000;pointer-events:none}
+#bar{position:absolute;left:6px;right:6px;bottom:calc(6px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+button{font:inherit;font-size:.82rem;padding:9px 3px;border:1px solid #f4c430;border-radius:8px;background:#4a1650;color:#fff}</style></head><body>
+<div id="msg">Drag to move Mr Geeny. Tap a power to use it on the fighters.</div><div id="bar"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script>
+const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z);
+const scene=new T.Scene();scene.fog=new T.Fog(0x171033,30,60);
+const camera=new T.PerspectiveCamera(48,1,.1,200);
+const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0x171033);
+R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.25;R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;document.body.prepend(R.domElement);
+scene.add(new T.HemisphereLight(0xcdbbff,0x26163a,.75));
+const sun=new T.DirectionalLight(0xfff0dd,.8);sun.position.set(6,14,8);sun.castShadow=true;
+Object.assign(sun.shadow.camera,{left:-18,right:18,top:18,bottom:-18});sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const rim=new T.DirectionalLight(0x44ffee,.55);rim.position.set(-6,5,-8);scene.add(rim);
+const M=(c,o={})=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.55,flatShading:true},o));
+const skin=M(0x6e1420,{flatShading:false}),armor=M(0x17121c,{metalness:.45}),gold=M(0xa06a22,{metalness:.7,roughness:.3}),
+ dark=M(0x140c22),bone=M(0xeadcb4),hair=M(0x16080c),eye=new T.MeshBasicMaterial({color:0xff2a00});
+function add(p,geo,m,x=0,y=0,z=0,rx=0,ry=0,rz=0){const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.castShadow=true;p.add(o);return o}
+const grp=(p,x=0,y=0,z=0)=>{const g=new T.Group();g.position.set(x,y,z);p.add(g);return g};
+const ball=(r,d=2)=>new T.IcosahedronGeometry(r,d),cyl=(a,b,h,n=10)=>new T.CylinderGeometry(a,b,h,n),cone=(r,h,n=7)=>new T.ConeGeometry(r,h,n),
+ box=(x,y,z)=>new T.BoxGeometry(x,y,z),ring=(r,t,a=6.29)=>new T.TorusGeometry(r,t,8,24,a);
+function plate(pts,d){const s=new T.Shape();pts.forEach((p,i)=>s[i?'lineTo':'moveTo'](p[0],p[1]));
+ return new T.ExtrudeGeometry(s,{depth:d,bevelEnabled:true,bevelSize:.05,bevelThickness:.05,bevelSegments:2})}
+
+// Mr Geeny
+const G=grp(scene),body=grp(G),chest=grp(body,0,2,0);
+add(chest,cyl(.82,.48,1.25,12),skin,0,.35,0).scale.z=.7;
+[-1,1].forEach(s=>{
+ add(chest,plate([[0,0],[s*.7,.15],[s*.62,.7],[0,.6]],.14),armor,s*.04,.2,.45);
+ add(chest,plate([[0,0],[s*.38,.08],[s*.3,.3],[0,.28]],.1),armor,s*.04,-.12,.34);
+ [[.14,.82],[.62,.84],[.6,.4]].forEach(r=>add(chest,ball(.05,0),gold,s*r[0],r[1],.66));
+});
+add(chest,new T.OctahedronGeometry(.16),eye,0,.55,.68);add(chest,ring(.22,.04),gold,0,.55,.66);
+add(chest,cyl(.55,.55,.24,14),gold,0,-.3,0).scale.z=.75;
+for(let i=0;i<5;i++)add(chest,plate([[-.14,0],[.14,0],[0,-.55-(i==2?.2:0)]],.05),armor,(i-2)*.25,-.4,.4-Math.abs(i-2)*.07);
+const head=grp(chest,0,1.15,0);
+add(head,cyl(.24,.3,.35),skin,0,.05,0);add(head,ball(.55),skin,0,.55,0).scale.set(1,1.1,.95);
+add(head,box(.52,.22,.3),skin,0,.2,.3);add(head,cone(.11,.34),skin,0,.48,.6,1.9);
+add(head,box(.34,.07,.08),dark,0,.24,.48);
+[-1,1].forEach(s=>{
+ add(head,ball(.11,1),dark,s*.2,.65,.46);add(head,ball(.065,1),eye,s*.2,.65,.54);
+ add(head,box(.36,.09,.14),hair,s*.22,.81,.5,0,0,s*.4);
+ add(head,cone(.035,.15),bone,s*.11,.2,.52,3.14);
+ add(head,cone(.13,.42),skin,s*.62,.6,0,0,0,-s*1.25);add(head,ring(.09,.025),gold,s*.62,.36,.02);
+ [[.34,1.05,.17,.45,-.6],[.54,1.38,.12,.4,-.15],[.53,1.7,.065,.34,.35]].forEach(h=>add(head,cone(h[2],h[3]),bone,s*h[0],h[1],0,0,0,s*h[4]));
+ add(head,ring(.17,.05,4.4),hair,s*.34,.33,.5,0,0,s>0?3.6:1.2);
+});
+add(head,cone(.18,.6),hair,0,-.07,.42,3.35);
+add(head,cyl(.17,.22,.2),gold,0,1.15,-.05);add(head,cone(.17,.7),dark,0,1.55,-.12,-.35);
+const arms=[-1,1].map(s=>{
+ const sh=grp(chest,s*.95,.8,0);
+ add(sh,ball(.4,1),armor,0,.05,0).scale.y=.75;add(sh,ring(.38,.05),gold,0,0,0,1.57);
+ [-1,0,1].forEach(i=>add(sh,cone(.08,.4),bone,s*(.12+.06*i),.42-.06*Math.abs(i),i*.2,i*.4,0,-s*.35));
+ add(sh,cyl(.22,.18,.75),skin,0,-.4,0);
+ const el=grp(sh,0,-.8,0);add(el,ball(.19),skin);add(el,cyl(.27,.2,.6),armor,0,-.35,0);
+ [-.1,-.6].forEach(y=>add(el,ring(.25,.035),gold,0,y,0,1.57));
+ const hand=grp(el,0,-.75,0);add(hand,box(.34,.3,.18),skin,0,-.08,0);
+ const fingers=[-1.5,-.5,.5,1.5].map(i=>{const a=grp(hand,i*.085,-.22,0);add(a,box(.075,.2,.09),skin,0,-.09,0);
+  const b=grp(a,0,-.2,0);add(b,box(.068,.16,.08),skin,0,-.07,0);add(b,cone(.04,.14),dark,0,-.2,0,3.14);return[a,b]});
+ add(hand,box(.09,.22,.09),skin,-s*.21,-.12,.05,0,0,-s*.6);
+ return{s,sh,el,fingers};
+});
+const tail=[...Array(16)].map((_,i)=>add(G,ball(.46-i*.025),M(0x1a0508,{transparent:true,opacity:.92-i*.025,emissive:i%3?0x2a0000:0x991500,flatShading:false})));
+
+[-1,1].forEach(s=>[0,1,2].forEach(i=>add(chest,ball(.13,1),skin,s*.14,.08-i*.19,.36-i*.04).scale.set(1,.7,.5)));
+add(chest,ball(.17,1),bone,0,-.3,.46);[-.06,.06].forEach(x=>add(chest,ball(.04,0),dark,x,-.28,.61));
+const steel=M(0xcfd6e6,{metalness:.8,roughness:.25});
+// demon parts: wings, flaming horns, spine spikes
+const wingMat=M(0x3a050c,{side:T.DoubleSide,emissive:0x1a0000});
+const bone3=(p,s,len,rise,drop,i)=>{const sh=new T.Shape();sh.moveTo(0,0);sh.lineTo(s*len,rise);
+ sh.quadraticCurveTo(s*len*.85,rise-drop*.5,s*len*.9,rise-drop);sh.quadraticCurveTo(s*len*.55,-drop*.55,s*len*.3,-drop*(1.05-i*.15));sh.quadraticCurveTo(s*len*.2,-drop*.45,0,-drop*.7);
+ add(p,new T.ShapeGeometry(sh,8),wingMat);add(p,cyl(.035,.07-i*.012,Math.hypot(len,rise),7),dark,s*len/2,rise/2,.03,0,0,Math.atan2(-s*len,rise));
+ add(p,ball(.09-i*.015,1),armor,0,0,.03);add(p,cone(.05,.25),bone,s*len,rise+.08,.03)};
+const wings=[-1,1].map(s=>{const root=grp(chest,s*.3,.75,-1),a=grp(root);bone3(a,s,1.05,.8,1.3,0);
+ const b=grp(a,s*1.05,.8,0);bone3(b,s,1,.35,1.45,1);const c=grp(b,s*1,.35,0);bone3(c,s,1.05,-.3,.9,2);
+ add(chest,cyl(.06,.06,.45,8),steel,s*.3,.75,-.8,1.57);add(chest,ring(.14,.04),steel,s*.3,.75,-.62);
+ return{s,parts:[a,b,c].map(g=>({g,y:0,v:0}))}});
+// cloth cape hung on metal eyelets
+[-1,1].forEach(s=>{add(chest,box(.34,.22,.12),steel,s*.72,.97,.3);add(chest,box(.14,.07,.95),steel,s*.72,1.07,-.15);
+ add(chest,ring(.12,.04),steel,s*.75,.95,-.66);add(chest,ball(.05,0),gold,s*.72,.97,.38)});
+for(let i=0;i<11;i++)add(chest,ring(.07,.018),steel,-.6+i*.12,.95-Math.sin(i/10*3.14)*.18,-.68,0,i%2?1.2:0,0);
+const CW=8,CH=12,cg=new T.PlaneGeometry(1.5,2.7,CW,CH),cape=add(chest,cg,M(0x2a0309,{side:T.DoubleSide,flatShading:false,roughness:.8}));cape.frustumCulled=false;
+let pts=null,links=[],rest=[];
+function capeStep(dt){const N=(CW+1)*(CH+1);G.updateMatrixWorld(true);
+ const local=i=>{const x=i%(CW+1)/CW-.5,r=Math.floor(i/(CW+1))/CH;return V(x*(1.5+r*.8),.95-r*2.7,-.7-r*.15)};
+ if(!pts){pts=[...Array(N)].map((_,i)=>{const p=chest.localToWorld(local(i));return{p,o:p.clone()}});
+  for(let i=0;i<N;i++){const x=i%(CW+1),add2=j=>links.push([i,j,pts[i].p.distanceTo(pts[j].p)]);
+   if(x<CW)add2(i+1);if(i+CW+1<N)add2(i+CW+1);if(x<CW&&i+CW+2<N)add2(i+CW+2);if(x>0&&i+CW<N)add2(i+CW);if(i+2*(CW+1)<N)add2(i+2*(CW+1))}}
+ pts.forEach((q,i)=>{const vel=q.p.clone().sub(q.o).multiplyScalar(.96);q.o.copy(q.p);q.p.add(vel);q.p.y-=14*dt*dt;q.p.x+=Math.sin(now*3+i*.4)*.5*dt*dt;q.p.z-=(1.5+Math.sin(now*2+i*.2))*dt*dt});
+ const pin=()=>{for(let x=0;x<=CW;x++)pts[x].p.copy(chest.localToWorld(local(x)))};
+ for(let it=0;it<5;it++){pin();links.forEach(l=>{const a=pts[l[0]].p,b=pts[l[1]].p,d=b.clone().sub(a),n=d.length()||1;d.multiplyScalar((n-l[2])/n*.5);a.add(d);b.sub(d)})}
+ pin();const pa=cg.attributes.position;
+ pts.forEach((q,i)=>{const l=chest.worldToLocal(q.p.clone());if(i>CW&&Math.abs(l.x)<1&&l.z>-.66&&l.y>-2.2){l.z=-.66;q.p.copy(chest.localToWorld(l.clone()))}
+  if(q.p.y<.06){q.p.y=.06;q.o.lerp(q.p,.5)}const f=chest.worldToLocal(q.p.clone());pa.setXYZ(i,f.x,f.y,f.z)});
+ pa.needsUpdate=true;cg.computeVertexNormals()}
+for(let i=0;i<5;i++)add(chest,cone(.09,.45-i*.04),bone,0,.9-i*.28,-.72,-1.9);
+const flames=[-1,1].map(s=>add(head,cone(.09,.4),new T.MeshBasicMaterial({color:0xff6a00,transparent:true,opacity:.85,blending:T.AdditiveBlending,depthWrite:false}),s*.56,2.02,0));
+const aura=new T.PointLight(0xff2200,.9,9);aura.position.set(0,3,1);G.add(aura);
+G.scale.setScalar(1.15);
+// extra body detail
+const lava=new T.MeshBasicMaterial({color:0xff3b00});
+[-1,1].forEach(s=>{
+ add(chest,ball(.3,1),skin,s*.3,.62,.42).scale.set(1.15,.8,.55);
+ add(chest,cyl(.07,.12,.55,6),skin,s*.3,1.08,.05,0,0,s*.75);
+ [[.42,.3,.7],[.3,.14,-.8],[.45,0,.5]].forEach(r=>add(chest,box(.025,.24,.03),lava,s*r[0],r[1],.52,0,0,r[2]));
+ add(head,box(.025,.2,.03),lava,s*.33,.45,.48,0,0,s*.5);
+ for(let i=0;i<6;i++)add(chest,ring(.07,.018),gold,s*(.55-i*.09),-.42-Math.sin(i/5*3.14)*.28,.5,0,i%2?1.2:0,0);
+});
+arms.forEach((a,i)=>{a.sh.name='sh'+i;add(a.sh,ball(.25,1),skin,0,-.33,.05).scale.set(1,1.4,1);[-.2,-.38,-.56].forEach(y=>add(a.el,cone(.06,.28),bone,a.s*.27,y,-.05,0,0,-a.s*2))});
+// summoned weapons, held in his right hand
+const palm=arms[1].fingers[0][0].parent,flame=new T.MeshBasicMaterial({color:0xff5a00,transparent:true,opacity:.8,blending:T.AdditiveBlending,depthWrite:false});
+const weapons=[0,1,2].map(n=>{const w=grp(palm,0,-.2,.06);w.visible=false;
+ if(n==0){add(w,cyl(.07,.07,3.2),dark,0,0,.6,1.57);const sh=new T.Shape();sh.moveTo(0,0);sh.quadraticCurveTo(-.9,.35,-1.6,-.5);sh.quadraticCurveTo(-.8,-.05,0,-.35);
+  add(w,new T.ExtrudeGeometry(sh,{depth:.05,bevelEnabled:false}),steel,0,0,2.1,1.57);add(w,ball(.17,0),lava,0,0,2.15)}
+ if(n==1){add(w,cyl(.06,.06,3),dark,0,0,.6,1.57);add(w,box(1,.1,.1),gold,0,0,2.1);[-.45,0,.45].forEach(x=>{add(w,cone(.1,.85,5),steel,x,0,2.55,1.57);add(w,cone(.06,.25),flame,x,0,3.1,1.57)})}
+ if(n==2){add(w,cyl(.06,.06,.5),dark,0,0,0,1.57);add(w,box(.7,.14,.14),gold,0,0,.32);add(w,box(.26,.06,2),steel,0,0,1.4);add(w,cone(.13,.4,4),steel,0,0,2.6,1.57);
+  for(let i=0;i<6;i++)add(w,cone(.12,.55,5),flame,0,.08,.6+i*.33,.5)}
+ return w});
+let flapT=0,swing=0,struck=false,held=-1;
+// fighters
+let foes=[];
+let army=[],bits=[];
+const black=M(0x07050d,{roughness:.3,metalness:.6,emissive:0x12052a}),vio=new T.MeshBasicMaterial({color:0xa855ff});
+function fighter(i,shadow,look){
+ const g=grp(scene),b=grp(g),m=c=>shadow?black:M(c),shirt=m(look?look[1]:[0x1f6fe0,0x2f9e5c,0xd9622b,0xc8c2d8][i%4]),sk=m(look?look[0]:[0xc98d62,0x8a5a3b,0xe2ac82][i%3]),pant=m(0x262b45),shoe=m(0x111014);
+ add(b,cyl(.46,.34,1,8),shirt,0,1.62,0).scale.z=.65;add(b,box(.66,.2,.44),pant,0,1.08,0);
+ add(b,cyl(.13,.15,.2),sk,0,2.2,0);add(b,ball(.32),sk,0,2.52,0).scale.y=1.12;
+ add(b,new T.SphereGeometry(.35,10,6,0,6.29,0,1.3),shoe,0,2.6,-.02);add(b,cone(.06,.16),sk,0,2.48,.34,1.57);
+ [-.12,.12].forEach(x=>add(b,ball(.045,1),shadow?vio:shoe,x,2.57,.3));add(b,box(.16,.035,.03),shoe,0,2.35,.3);
+ const limb=(x,y,r,up,low,end,isArm)=>{const a=grp(b,x,y,0);add(a,cyl(r,r*.82,.55,8),up,0,-.27,0);const c=grp(a,0,-.55,0);
+  add(c,ball(r*.85,1),up);add(c,cyl(r*.8,r*.65,.5,8),low,0,-.27,0);
+  add(c,isArm?box(.17,.2,.14):box(.24,.16,.44),end,0,isArm?-.62:-.52,isArm?0:.09);
+  if(shadow&&isArm){add(c,box(.07,.07,.24),gold,0,-.66,.14);add(c,cone(.07,.75,4),steel,0,-.66,.62,1.57)}a.low=c;return a};
+ g.legs=[limb(-.2,1.1,.17,pant,pant,shoe),limb(.2,1.1,.17,pant,pant,shoe)];
+ g.arms=[limb(-.56,2,.13,shirt,sk,sk,1),limb(.56,2,.13,shirt,sk,sk,1)];
+ const a=Math.random()*6.29;g.position.set(Math.cos(a)*9,0,Math.sin(a)*9);g.body=b;g.stun=0;g.mode='';g.hp=5;g.vel=V(0,0,0);g.hit=0;return g}
+function knock(f,from,pw,up){const d=f.position.clone().sub(from).setY(0);if(d.length()<.1)d.set(1,0,0);f.vel.copy(d.setLength(pw));f.vel.y=up}
+function rubble(p,n){for(let i=0;i<n;i++){const o=add(scene,new T.DodecahedronGeometry(.1+Math.random()*.18),M(0x55437f),p.x,.3,p.z);
+ bits.push({o,t:3,v:V((Math.random()-.5)*9,3+Math.random()*6,(Math.random()-.5)*9)})}}
+function raise(p){if(army.length>=10)return;const g=fighter(0,true);g.position.copy(p).setY(-2.8);army.push(g);wave(p,0xa855ff,3);sparks(p.clone().setY(1),0xa855ff,30,4);msg('Arise! The shadow joins him and hunts the living.')}
+function spawn(n){foes.forEach(f=>scene.remove(f));foes=[...Array(n)].map((_,i)=>fighter(i))}
+
+// desert
+const before=scene.children.length;
+const gg=new T.PlaneGeometry(80,80,200,200);gg.rotateX(-1.5708);
+const gp=gg.attributes.position,col=new Float32Array(gp.count*3),base=new Float32Array(gp.count),grain=new Float32Array(gp.count);
+function paint(i,d){const k=grain[i]*(1-d*.55);col[i*3]=.82*k;col[i*3+1]=.59*k;col[i*3+2]=.32*k}
+for(let i=0;i<gp.count;i++){const x=gp.getX(i),z=gp.getZ(i),r=Math.hypot(x,z),far=Math.min(1,Math.max(0,(r-14)/9));
+ base[i]=far*(2+Math.sin(x*.17+z*.06)*1.8+Math.sin(z*.23)*1.2)+Math.sin(x*2.1+Math.sin(z*.7)*2)*.035;
+ grain[i]=.9+Math.random()*.16+Math.sin(x*2.1+Math.sin(z*.7)*2)*.06;gp.setY(i,base[i]);paint(i,0)}
+gg.setAttribute('color',new T.BufferAttribute(col,3));gg.computeVertexNormals();
+add(scene,gg,M(0xffffff,{vertexColors:true,roughness:1})).castShadow=false;scene.children[scene.children.length-1].receiveShadow=true;
+for(let i=0;i<26;i++){const a=i*2.4,r=13.5+i%5*2.2;add(scene,new T.DodecahedronGeometry(.3+(i*7%5)*.28),M(i%2?0x9c6b43:0x7d5236),Math.cos(a)*r,.3,Math.sin(a)*r,a,a*2,0).scale.y=.7}
+add(scene,ball(2.5,3),new T.MeshBasicMaterial({color:0xfff1c4,fog:false}),-22,13,-45);
+const desert=new T.Group();scene.children.slice(before).forEach(o=>desert.add(o));scene.add(desert);desert.visible=false;
+// purple arena
+const stage=grp(scene);
+add(stage,cyl(14,15,.6,48),M(0x35245c),0,-.31,0).receiveShadow=true;
+[5,9.5,13.6].forEach(r=>add(stage,ring(r,.07),gold,0,.02,0,1.57));
+for(let i=0;i<8;i++){const a=i*.785,x=Math.cos(a)*13,z=Math.sin(a)*13;add(stage,cyl(.4,.55,3.4),M(0x4a3a72),x,1.7,z);add(stage,new T.OctahedronGeometry(.35),eye,x,3.9,z)}
+for(let i=0;i<60;i++){const a=i*2.4,r=Math.sqrt(i/60)*12.5;add(stage,cyl(.5+i%3*.2,.6+i%3*.2,.04,6),M(i%2?0x402c69:0x30204f),Math.cos(a)*r,.005+i*.0001,Math.sin(a)*r).receiveShadow=true}
+const night=new T.Color(0x171033),day=new T.Color(0xe9b97a),sunA=sun.color.clone(),sunB=new T.Color(0xffd9a0),sky=night.clone();let heat=0;
+let pits=[];
+function openPit(c){const ids=[];for(let i=0;i<gp.count;i++)if(Math.hypot(gp.getX(i)-c.x,gp.getZ(i)-c.z)<4.4)ids.push(i);pits.push({c,ids,t:0})}
+const depth=(r,open)=>r<3.6?open*2.1*Math.pow(1-r/3.6,1.4):0;
+function sandStep(dt){heat=Math.max(0,Math.min(1,heat+(pits.length&&pits.some(q=>q.t<5.4)?dt*2.5:-dt*2)));
+ sky.copy(night).lerp(hell,Math.min(1,evil)).lerp(day,heat);R.setClearColor(sky);scene.fog.color.copy(sky);sun.color.copy(sunA).lerp(sunB,heat);
+ desert.visible=heat>.4||pits.length>0;stage.visible=!desert.visible;if(!pits.length)return;pits=pits.filter(q=>{q.t+=dt;const open=Math.max(0,Math.min(1,q.t/1.2,(6-q.t)/1.2));
+ q.ids.forEach(i=>{const x=gp.getX(i)-q.c.x,z=gp.getZ(i)-q.c.z,r=Math.hypot(x,z),near=depth(r,open),a=Math.atan2(z,x);
+  const swirl=near?Math.sin(a*5+r*3.2+q.t*9)*.09*open*Math.min(1,r):0,lip=r>=3.6?open*.22*Math.max(0,1-Math.abs(r-3.9)/.5):0;
+  gp.setY(i,base[i]-near+swirl+lip);paint(i,Math.min(1,near/2.1-swirl*2))});
+ return q.t<6});gp.needsUpdate=true;gg.attributes.color.needsUpdate=true}
+// effects
+let fx=[],shake=0,cast=null,now=0,jump=0,vy=0,clones=[];
+const glow=c=>new T.MeshBasicMaterial({color:c,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
+function effect(mesh,life,up){scene.add(mesh);fx.push({mesh,t:0,life,up})}
+function sparks(p,c,n=18,sp=4){for(let i=0;i<n;i++){const m=new T.Mesh(new T.OctahedronGeometry(.09+Math.random()*.1),glow(c));m.position.copy(p);
+ const v=V(Math.random()-.5,Math.random()-.3,Math.random()-.5).multiplyScalar(sp*2);effect(m,.5+Math.random()*.5,(o,k,dt)=>o.position.addScaledVector(v,dt))}}
+function wave(p,c,size,y=.15){const m=new T.Mesh(ring(1,.09),glow(c));m.position.set(p.x,y,p.z);m.rotation.x=1.57;effect(m,.8,(o,k)=>o.scale.setScalar(1+k*size))}
+function stream(a,b,c){for(let i=0;i<30;i++){const m=new T.Mesh(ball(.13,0),glow(c));effect(m,1.3,(o,k)=>{const u=(k*2+i/30)%1;
+ o.position.lerpVectors(a(),b(),u);o.position.x+=Math.sin(u*14+i)*.4;o.position.y+=Math.sin(u*3.14)*1.2+Math.cos(u*14+i)*.3})}}
+const hand=i=>arms[i].el.localToWorld(V(0,-.95,0));
+const above=(f,y)=>f.position.clone().add(V(0,y,0));
+const msg=t=>document.getElementById('msg').textContent=t;
+const near=()=>foes.filter(f=>f.hp>0).sort((a,b)=>a.position.distanceTo(G.position)-b.position.distanceTo(G.position));
+function hurt(f,n,mode,t){f.hp-=n;f.mode=mode;f.stun=t}
+const hell=new T.Color(0x2a0005);let evil=0;
+function skull(p){const g=new T.Group();g.position.set(p.x,-.5,p.z);add(g,ball(.3,1),bone);add(g,box(.3,.18,.25),bone,0,-.28,.05);[-.11,.11].forEach(x=>add(g,ball(.08,0),eye,x,0,.26));
+ effect(g,2,(o,k,dt)=>{o.position.y+=dt*2.2;o.rotation.y+=dt*3;o.scale.setScalar(1-k*k)})}
+function curse(){evil=2.2;shake=.35;const c=G.position.clone();wave(c,0xff2200,4);wave(c,0x880000,7);
+ for(let i=0;i<7;i++){const a=i*.9;skull(c.clone().add(V(Math.cos(a)*2.6,0,Math.sin(a)*2.6)))}}
+let ex=null;
+function zap(a,b,c,w=.07){let p=a.clone();for(let i=1;i<=9;i++){const q=a.clone().lerp(b,i/9);if(i<9)q.add(V(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(.9));
+ const d=q.clone().sub(p),m=new T.Mesh(cyl(w,w,d.length(),5),glow(c));m.position.copy(p).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());effect(m,.18,()=>{});p=q}}
+function execute(){if(ex||cast)return;let v=near()[0];if(!v){spawn(3);v=near()[0]}
+ G.rotation.y=Math.atan2(v.position.x-G.position.x,v.position.z-G.position.z);
+ const spot=G.position.clone().add(V(Math.sin(G.rotation.y)*6,0,Math.cos(G.rotation.y)*6));v.hp=0;v.mode='held';v.stun=99;v.spot=spot;v.rotation.set(0,G.rotation.y+Math.PI,0);
+ const hold=[-1,1].map(s=>{const g=G.clone();g.children.filter(o=>o.isLight).forEach(o=>g.remove(o));scene.add(g);g.position.copy(G.position);g.side=s;return g});
+ const orb=add(scene,ball(1,2),glow(0xff5a00));add(orb,ball(.6,2),glow(0xfff0a0));orb.scale.setScalar(.01);
+ curse();ex={v,hold,orb,t:0,hit:false};cast={pose:'press',t:0,done:true,end:4.2};msg('His clones seize a fighter by both hands...')}
+function execStep(dt){if(!ex)return;const e=ex,v=e.v;e.t+=dt;const ry=v.rotation.y;
+ e.hold.forEach(g=>{const x=g.side*4.5;g.position.lerp(v.spot.clone().add(V(Math.cos(ry)*x,0,-Math.sin(ry)*x)),Math.min(1,dt*6));g.rotation.y=ry;
+  const a=g.getObjectByName(g.side>0?'sh0':'sh1');if(a){a.rotation.set(0,0,-g.side*1.18);a.children.forEach(c=>{if(c.isGroup)c.rotation.x=0})}});
+ const top=G.position.clone().add(V(0,6.2+jump,0));
+ if(e.t<2.5){const k=Math.max(0,(e.t-.6)/1.9);e.orb.position.copy(top);e.orb.scale.setScalar(.01+k*1.3*(1+Math.sin(now*40)*.08));
+  if(k>0&&Math.random()<dt*25){zap(hand(Math.random()<.5?0:1),top,0xffc040,.04);zap(top.clone().add(V(0,7,0)),top,0x99ccff)}shake=Math.max(shake,k*.2)}
+ else if(!e.hit){const k=Math.min(1,(e.t-2.5)/.35),to=above(v,1.6);e.orb.position.lerpVectors(top,to,k*k);
+  if(k>=1){e.hit=true;scene.remove(e.orb);shake=1.4;evil=2.5;for(let i=0;i<4;i++)zap(to.clone().add(V((i-1.5)*2,12,0)),to,i%2?0x99ccff:0xffc040,.14);
+   [0xffffff,0xff5a00,0xff2200].forEach((c,i)=>wave(v.position,c,5+i*3,.2+i*.7));sparks(to,0xffaa22,70,9);rubble(v.position,35);
+   const f=new T.Mesh(ball(1,2),glow(0xffaa44));f.position.copy(to);effect(f,.6,(o,q)=>o.scale.setScalar(1+q*5));
+   v.mode='fall';knock(v,G.position,8,11);near().forEach(o=>{if(o.position.distanceTo(v.spot)<5){knock(o,v.spot,9,7);hurt(o,3,'fall',2)}});msg('BOOM! The thunder bomb strikes.')}}
+ else if(e.t>3.4){e.hold.forEach(g=>{sparks(above(g,2),0xff2200,25,4);scene.remove(g)});ex=null}}
+let imps=[],entry=null,ac=null;
+function sound(scream){const A=typeof AudioContext!='undefined'?AudioContext:null;if(!A)return;ac=ac||new A();ac.resume();const t=ac.currentTime,d=scream?1.8:1.3;
+ const buf=ac.createBuffer(1,ac.sampleRate*d,ac.sampleRate),a=buf.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/a.length,2);
+ const n=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();n.buffer=buf;f.type=scream?'bandpass':'lowpass';f.frequency.value=scream?900:260;g.gain.value=scream?.5:.9;n.connect(f);f.connect(g);g.connect(ac.destination);n.start();
+ if(scream)[95,143,197].forEach(hz=>{const o=ac.createOscillator(),v=ac.createGain();o.type='sawtooth';o.frequency.setValueAtTime(hz,t);o.frequency.linearRampToValueAtTime(hz*2.6,t+.4);o.frequency.exponentialRampToValueAtTime(hz*.7,t+d);
+  v.gain.setValueAtTime(.001,t);v.gain.exponentialRampToValueAtTime(.16,t+.15);v.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(v);v.connect(ac.destination);o.start();o.stop(t+d)})}
+// open mouth with tongue for his scream
+const maw=grp(head,0,.2,.5);add(maw,ball(.24,1),dark).scale.set(1,1.15,.5);const tongue=grp(maw,0,-.14,.08);add(tongue,ball(.13,1),M(0xd8405a,{flatShading:false}),0,0,.09).scale.set(.8,.35,1.7);
+[-.14,-.05,.05,.14].forEach(x=>{add(maw,cone(.03,.13),bone,x,.19,.1,3.14);add(maw,cone(.03,.11),bone,x,-.21,.1)});maw.visible=false;
+// name, skin, cloth, trim, size, reach
+const KIT=[['Gorr the brute',0x5f7f3a,0x3b2a1a,0x8a8f99,1.22,2.1],['Vexa the witch',0xb8a8d8,0x2a1050,0xc050ff,1,7],['Karn the spear knight',0x8a1c26,0x14141c,0xd9a430,1.08,2.6],
+ ['Nyx the assassin',0x4a5a78,0x0b0b10,0x33ffcc,.95,1.6],['Grik the bomber',0x78a832,0x6b3a12,0xff7a00,.85,6],['Bruug the axeman',0xa03818,0x2a1c18,0xcfd6e6,1.14,2]];
+function soldier(n){const [name,sc,cc,tc,size,reach]=KIT[n],g=grp(scene),b=grp(g),skinM=M(sc),cloth=M(cc),trim=M(tc,{metalness:.55,roughness:.35});
+ const waist=grp(b,0,1.15),neck=grp(waist,0,1.15);g.body=b;g.waist=waist;g.neck=neck;g.n=n;g.reach=reach;g.hit=0;g.scale.setScalar(size);
+ const wide=n==0?1.35:n==3||n==1?.85:1;
+ add(b,box(.55*wide,.25,.38),cloth,0,1.12,0);add(waist,cyl(.45*wide,.28*wide,.95,10),skinM,0,.6,0).scale.z=.7;
+ add(waist,cyl(.14,.17,.22),skinM,0,1.12,0);add(neck,ball(.3),skinM,0,.3,0).scale.y=1.12;add(neck,box(.3,.14,.2),skinM,0,.1,.18);
+ [-1,1].forEach(x=>{add(neck,ball(.055,1),eye,x*.11,.34,.27);add(neck,box(.18,.05,.08),dark,x*.12,.43,.27,0,0,x*.35);add(neck,cone(.03,.12),bone,x*.08,.14,.29)});
+ const leg=x=>{const hip=grp(b,x*wide,1.1,0);add(hip,cyl(.17,.13,.56,8),cloth,0,-.28,0);const knee=grp(hip,0,-.56,0);add(knee,ball(.13,1),trim,0,0,.03);add(knee,cyl(.13,.1,.48,8),skinM,0,-.25,0);
+  const ankle=grp(knee,0,-.48,0);add(ankle,box(.24,.14,.42),dark,0,0,.09);hip.low=knee;hip.foot=ankle;return hip};
+ const arm=x=>{const sh=grp(waist,x*.56*wide,.95,0);add(sh,ball(.2*wide,1),n%2?cloth:trim);add(sh,cyl(.13*wide,.1,.55,8),skinM,0,-.28,0);const el=grp(sh,0,-.55,0);add(el,ball(.11,1),skinM);
+  add(el,cyl(.13,.09,.48,8),n==1?cloth:trim,0,-.25,0);const wr=grp(el,0,-.52,0);add(wr,box(.18,.2,.16),skinM,0,-.07,0);[-.06,0,.06].forEach(f=>add(wr,box(.045,.14,.06),skinM,f,-.2,.04,-.5));sh.low=el;sh.wrist=wr;return sh};
+ g.legs=[leg(-.2),leg(.2)];g.arms=[arm(-1),arm(1)];const w=grp(g.arms[1].wrist,0,-.1,.05);g.weapon=w;
+ const skirt=(len,m)=>{for(let k=0;k<8;k++){const a=k*.785;add(b,box(.22,len,.05),m,Math.cos(a)*.34*wide,1.05-len/2,Math.sin(a)*.26,0,-a+1.57,0)}};
+ const horns=(h,out)=>[-1,1].forEach(x=>add(neck,cone(.09,h),bone,x*.25,.62,0,0,0,-x*out));
+ if(n==0){horns(.55,.9);[-1,1].forEach(x=>{add(waist,ball(.3,1),trim,x*.75,1,0);add(waist,cone(.1,.4),bone,x*.85,1.3,0,0,0,-x*.5);add(waist,box(.12,1.1,.08),cloth,x*.15,.6,.34,0,0,x*.6)});skirt(.55,cloth);
+  add(w,cyl(.07,.07,1.9),cloth,0,0,.6,1.57);add(w,box(.75,.55,.55),trim,0,0,1.55);[-.42,.42].forEach(x=>add(w,cone(.18,.3,4),bone,x,0,1.55,0,0,x>0?-1.57:1.57))}
+ if(n==1){add(neck,cone(.5,.9,9),cloth,0,.85,-.05,-.15);add(neck,ring(.42,.06),trim,0,.55,0,1.57);[-1,1].forEach(x=>add(neck,box(.1,.7,.1),M(0xe8e0ff),x*.3,.1,-.05));
+  add(b,cyl(.34,.75,1.05,10),cloth,0,.62,0);add(waist,new T.OctahedronGeometry(.13),trim,0,.8,.36);
+  add(w,cyl(.05,.05,2.2),dark,0,0,.5,1.57);add(w,ring(.24,.04),trim,0,0,1.6,1.57);add(w,ball(.16,1),new T.MeshBasicMaterial({color:tc}),0,0,1.6)}
+ if(n==2){add(neck,cyl(.34,.36,.4,10),trim,0,.45,-.03);add(neck,box(.07,.35,.55),M(0xb01020),0,.82,-.05);add(waist,plate([[-.4,0],[.4,0],[.5,.75],[-.5,.75]],.12),trim,0,.25,.24);skirt(.6,trim);
+  add(waist,new T.PlaneGeometry(.95,1.7),M(0x7a0c18,{side:T.DoubleSide}),0,.15,-.42,.12);
+  add(w,cyl(.05,.05,3),dark,0,0,.5,1.57);add(w,cone(.14,.7,4),steel,0,0,2.3,1.57);add(w,box(.5,.06,.08),trim,0,0,1.9);
+  add(g.arms[0].wrist,cyl(.55,.55,.1,6),trim,-.1,0,.16,1.57)}
+ if(n==3){add(neck,new T.SphereGeometry(.37,12,8,0,6.29,0,1.9),cloth,0,.34,-.04,-.35);add(neck,box(.44,.2,.12),cloth,0,.17,.25);add(waist,ring(.33,.06),trim,0,.12,0,1.57);
+  [-1,1].forEach(x=>{add(waist,box(.09,1.1,.06),dark,x*.1,.6,.33,0,0,x*.7);add(waist,cyl(.04,.04,.9),dark,x*.22,.8,-.35,0,0,x*.6)});
+  [w,grp(g.arms[0].wrist,0,-.1,.05)].forEach(h=>{add(h,box(.06,.06,.25),dark);add(h,box(.04,.13,.8),trim,0,0,.5);add(h,cone(.07,.25,4),trim,0,0,1,1.57)})}
+ if(n==4){[-1,1].forEach(x=>{add(neck,cone(.12,.8),skinM,x*.55,.38,0,0,0,-x*1.4);add(neck,ring(.12,.035),trim,x*.13,.35,.29)});add(neck,cone(.07,.35),skinM,0,.27,.4,1.57);add(neck,ring(.31,.05),cloth,0,.42,0,1.45);
+  add(waist,ball(.45,1),cloth,0,.65,-.45);[-.25,0,.25].forEach(x=>{add(waist,ball(.12,1),dark,x,.05,.34);add(waist,cyl(.015,.015,.12),trim,x,.2,.34)});skirt(.35,cloth);
+  add(w,ball(.24,1),dark,0,0,.18);add(w,cyl(.03,.03,.2),trim,0,.28,.18);add(w,ball(.07,0),new T.MeshBasicMaterial({color:tc}),0,.42,.18)}
+ if(n==5){horns(.4,1.4);add(neck,cone(.2,.6),M(0x3a1a08),0,0,.24,3.14);[-.14,.14].forEach(x=>add(waist,cyl(.015,.015,.6),dark,x,.5,.36,0,0,x*5));
+  for(let k=0;k<9;k++)add(waist,cone(.14,.45,5),M(0x6b4a30),Math.cos(k*.7)*.5,1.02,Math.sin(k*.7)*.3,-Math.sin(k*.7),0,Math.cos(k*.7)*-.9);skirt(.45,M(0x6b4a30));
+  [w,grp(g.arms[0].wrist,0,-.1,.05)].forEach(h=>{add(h,cyl(.05,.05,1.1),cloth,0,0,.35,1.57);add(h,plate([[0,-.1],[.45,-.35],[.45,.35],[0,.1]],.06),trim,0,0,.8,1.57)})}
+ return g}
+function attack(f,t){const n=f.n;f.hit=.45;
+ if(n==1||n==4){const from=f.weapon.localToWorld(V(0,0,n==1?1.6:.2)),m=new T.Mesh(ball(n==1?.22:.26,1),n==1?glow(0xc050ff):dark);let done=false;m.position.copy(from);
+  effect(m,.6,(o,k,dt)=>{o.position.lerpVectors(from,above(t,1.2),Math.min(1,k*1.3));if(n==4)o.position.y+=Math.sin(Math.min(1,k*1.3)*3.14)*2.5;
+   if(k>.75&&!done){done=true;const p=o.position.clone();if(n==4){sparks(p,0xff7a00,30,6);wave(p,0xff7a00,3);shake=.4;near().forEach(q=>{if(q.position.distanceTo(t.position)<3){hurt(q,2,'fall',1.2);knock(q,p,6,6)}})}else{sparks(p,0xc050ff,18,4);hurt(t,2,'fall',.8);knock(t,f.position,4,3)}}});return}
+ const heavy=n==0;hurt(t,heavy?3:2,'fall',heavy?1.5:.7);knock(t,f.position,heavy?8:4,heavy?8:3);sparks(above(t,1.5),KIT[n][3],14,4);if(heavy){shake=.45;wave(t.position,0xaaaaaa,3);rubble(t.position,10)}}
+function anim(f,i,walk,call){const w=Math.sin(now*9+i)*walk,u=f.hit>0?1-f.hit/.45:-1,strike=u<0?0:u<.4?u/.4:1-(u-.4)/.6,br=Math.sin(now*2.4+i);
+ f.legs.forEach((l,j)=>{const v=j?-w:w;l.rotation.x=v*.75-(walk?0:.12);l.low.rotation.x=Math.max(0,-v)*1.3+(walk?.1:.22);l.foot.rotation.x=-l.rotation.x-l.low.rotation.x});
+ f.body.position.y=walk?Math.abs(Math.cos(now*9+i))*.08:-.02;f.waist.rotation.set(walk*.22+br*.025+(u>.4?.35:0),-w*.2+(u<0?0:u<.4?-.5*u/.4:.5*strike),0);
+ f.neck.rotation.set(-walk*.15+(call?-.35:0),Math.sin(now*.8+i*2)*(walk||call?0:.4),0);
+ const both=f.n==3||f.n==5;
+ f.arms.forEach((a,j)=>{const fights=j==1||both;let x=(j?w:-w)*.7-(j?.35:0),el=j?-.9:-.35;
+  if(u>=0&&fights){x=u<.4?-2.7*u/.4:-2.7+2.3*Math.min(1,(u-.4)/.25);el=-.2-strike*.6;if(f.n==2){x=-1.5;el=u<.4?-1.6:-.05}}
+  if(call){x=-2.1+Math.sin(now*9+i)*.12;el=-.25}
+  a.rotation.x+=(x-a.rotation.x)*.35;a.rotation.z=(j?1:-1)*(.16+br*.04+(call?.25:0));a.low.rotation.x+=(el-a.low.rotation.x)*.35;a.wrist.rotation.x=f.n==2&&u>=0&&j?1.4:0})}
+function summonImps(){while(imps.length<6){const i=imps.length,g=soldier(i);g.position.set(G.position.x+Math.cos(i*1.05)*3.4,0,G.position.z+Math.sin(i*1.05)*3.4);sparks(above(g,1.5),KIT[i][3],22,3);imps.push(g)}}
+function entrance(){if(entry||ex||cast)return;summonImps();if(!near().length)spawn(8);sound(false);
+ const at=G.position.clone().setY(0).clampLength(0,8);G.visible=false;entry={t:0,at,v:null};cast={pose:'idle',t:0,done:true,end:12.5};msg('His demons and goblins charge in first...')}
+function vortex(at){const g=new T.Group();g.position.copy(at);const pit=new T.Mesh(new T.CircleGeometry(2.5,48),new T.MeshBasicMaterial({color:0x020a24}));pit.rotation.x=-1.57;pit.position.y=.07;g.add(pit);
+ g.flat=[2.6,2.1,1.5,.9].map((r,i)=>{const m=new T.Mesh(ring(r,.14-i*.02,5),glow(i%2?0x99eeff:0x1b6bff));m.rotation.x=-1.57;m.position.y=.1+i*.02;g.add(m);return m});
+ g.wind=[...Array(22)].map((_,i)=>{const h=i*.24,m=new T.Mesh(ring(2.1+Math.sin(i*1.9)*.5+h*.12,.025+(i%3)*.012,1.6+i%3*.7),glow(i%3?0x2f8fff:0xbdf2ff));m.rotation.set(-1.57+Math.sin(i)*.12,0,i*2.1);m.position.y=h;g.add(m);return m});
+ scene.add(g);return g}
+function impStep(dt){const e=entry;if(e)e.t+=dt;const gather=e&&e.t>4;
+ imps.forEach((f,i)=>{f.hit-=dt;const t=gather?null:near()[0],a=i*1.047;let walk=0;
+  const goal=gather?e.at.clone().add(V(Math.cos(a)*4,0,Math.sin(a)*4)):t?t.position:G.position.clone().setY(0).add(V(Math.cos(a)*3.6,0,Math.sin(a)*3.6));
+  const to=goal.clone().sub(f.position).setY(0),d=to.length(),stop=t?f.reach-.3:.2;
+  if(d>stop){f.position.addScaledVector(to.normalize(),Math.min(d,7*dt));walk=1}
+  if(d>.05)f.rotation.y=Math.atan2(to.x,to.z);
+  const call=gather&&d<=.6;if(call)f.rotation.y=Math.atan2(e.at.x-f.position.x,e.at.z-f.position.z);
+  if(t&&d<=f.reach&&f.hit<-.8)attack(f,t);
+  anim(f,i,walk,call);
+  if(call&&e.t<9&&Math.random()<dt*14)zap(f.position.clone().add(V(0,2.4,0)),e.at.clone().add(V(0,.4,0)),0x2299ff,.035)});
+ if(!e)return;
+ if(e.t>5&&!e.v){e.v=vortex(e.at);sound(false);msg('A blue storm vortex tears open the ground...')}
+ if(e.v){const open=Math.max(0,Math.min(1,(e.t-5)/1.4,(12.3-e.t)/.8));e.v.scale.set(open+.01,open+.01,open+.01);
+  e.v.flat.forEach((m,i)=>m.rotation.z+=dt*(i%2?-5:7));e.v.wind.forEach((m,i)=>{m.rotation.z+=dt*(6+i%4*2);m.material.opacity=.75*open});
+  const out=()=>{const a=Math.random()*6.29,r=3+Math.random()*7;return e.at.clone().add(V(Math.cos(a)*r,.1,Math.sin(a)*r))};
+  if(e.t<11.5&&Math.random()<dt*(e.t>9?14:5)){const p=out();zap(p.clone().add(V((Math.random()-.5)*4,14,0)),p,Math.random()<.5?0xbdf2ff:0x2f8fff,.09);sparks(p,0x66ccff,8,3);if(Math.random()<.3){sound(false);rubble(p,4)}}
+  if(Math.random()<dt*40){const a=Math.random()*6.29;sparks(e.at.clone().add(V(Math.cos(a)*2.4,Math.random()*4,Math.sin(a)*2.4)),0x55bbff,1,2)}shake=Math.max(shake,.18*open)}
+ if(e.t>6.5){if(!e.out){e.out=true;G.visible=true;G.position.copy(e.at);G.rotation.y=0;rubble(e.at,16);msg('He is rising...')}
+  const u=Math.min(1,(e.t-6.5)/2.5);G.position.y=-5.5*Math.pow(1-u,1.6)}
+ if(e.t>9.1&&!e.boom){e.boom=true;sound(true);curse();shake=1.3;[0xffffff,0x2f8fff,0x99eeff].forEach((c,i)=>wave(e.at,c,8+i*4,.3+i*.9));
+  for(let k=0;k<8;k++){const a=k*.785;zap(e.at.clone().add(V(0,3,0)),e.at.clone().add(V(Math.cos(a)*8,.1,Math.sin(a)*8)),0xbdf2ff,.1)}
+  foes.forEach(f=>{if(f.hp>0&&f.position.distanceTo(e.at)<9){knock(f,e.at,10,8);hurt(f,2,'fall',2)}});msg('HE SCREAMS and thunder strikes everywhere!')}
+ if(e.t>12.3){G.position.y=0;scene.remove(e.v);entry=null}}
+function power(pose,f){if(cast)return;const list=near();if(!list.length){spawn(3);return msg('New fighters arrived. Tap the power again.')}
+ const a=list[0];G.rotation.y=Math.atan2(a.position.x-G.position.x,a.position.z-G.position.z);curse();cast={pose,t:0,done:false,go:()=>f(a,list)}}
+const P={
+'Soul steal':()=>power('pull',a=>{a.hp=0;a.mode='fall';a.stun=99;knock(a,G.position,1,3);stream(()=>above(a,1),()=>hand(1),0xa855ff);
+ let done=false;effect(new T.Group(),1.4,(o,k)=>{if(k>=1&&!done){done=true;raise(a.position.clone())}});msg('He rips out the soul...')}),
+'Clones':()=>power('open',()=>{clones.forEach(c=>scene.remove(c.g));clones=[0,1,2,3].map(i=>{const g=G.clone();g.children.filter(o=>o.isLight).forEach(o=>g.remove(o));scene.add(g);sparks(G.position.clone().add(V(0,2,0)),0x9b59ff,10);return{g,a:i*1.57,t:6}});msg('Four shadow clones circle and strike.')}),
+'Gravity':()=>power('press',(a,l)=>{l.forEach(f=>{if(f.position.distanceTo(G.position)<10){hurt(f,1,'crush',3);wave(f.position,0x6688ff,1.5);rubble(f.position,4);wave(f.position,0xaa66ff,.8,1.5)}});shake=.5;msg('Gravity curse slams them flat.')}),
+'Sand pit':()=>power('press',a=>{const c=a.position.clone().setY(0),d=new T.Group();d.position.copy(c);openPit(c);
+ const sand=[0xe6b96a,0xc8914a,0xa06c34].map(x=>M(x,{roughness:1}));
+ const grains=[...Array(260)].map((_,n)=>({o:add(d,new T.TetrahedronGeometry(.04+Math.random()*.08),sand[n%3]),r:Math.random()*3.8,a:Math.random()*6.29}));
+ const dust=[...Array(24)].map((_,n)=>({o:add(d,ball(.35,1),new T.MeshBasicMaterial({color:0xe6bd80,transparent:true,depthWrite:false,opacity:0})),u:n/24,a:n*2.4}));
+ dust.forEach(q=>q.o.castShadow=false);
+ effect(d,6,(o,k,dt)=>{const open=Math.max(0,Math.min(1,k*5,(1-k)*5));
+  grains.forEach(g=>{g.r-=dt*(.4+1.4/(g.r+.4));g.a+=dt*3.5/(g.r+.6);if(g.r<.15)g.r=3.8;g.o.visible=open>.05;g.o.position.set(Math.cos(g.a)*g.r,.1-depth(g.r,open),Math.sin(g.a)*g.r);g.o.rotation.x+=dt*9});
+  dust.forEach(q=>{q.u=(q.u+dt*.6)%1;const r=1+q.u*3;q.o.position.set(Math.cos(q.a+k*6)*r,q.u*1.8-.2,Math.sin(q.a+k*6)*r);q.o.scale.setScalar(.5+q.u*2);q.o.material.opacity=.32*(1-q.u)*open});
+  if(k<.7)foes.forEach(f=>{if(f.hp>0&&f.mode!='lamp'&&f.position.distanceTo(c)<3.4*open){f.hp=0;f.mode='sink';f.stun=99;f.pit=c;f.sunk=0;sparks(above(f,.4),0xe6b96a,14,3)}})});
+ shake=.6;msg('The desert floor caves in and swallows them!')}),
+'Rewind':()=>power('open',(a,l)=>{[1,2.2,3.4].forEach(h=>wave(G.position,0xffe524,9,h));l.forEach(f=>{f.position.multiplyScalar(9.5/Math.max(f.position.length(),1));sparks(above(f,1.5),0xffe524,10);hurt(f,0,'float',1)});msg('Time rewinds: they are thrown back to the edge.')}),
+'Lamp prison':()=>power('pull',a=>{const l=new T.Group(),p=G.position.clone().add(V(Math.sin(G.rotation.y)*2.5,0,Math.cos(G.rotation.y)*2.5));l.position.copy(p);
+ add(l,ball(.6),gold,0,.5,0).scale.set(1.4,.7,1);add(l,cyl(.07,.2,1),gold,1,.8,0,0,0,-1.1);add(l,ring(.32,.07),gold,-.9,.55,0);
+ effect(l,3,()=>{});a.hp=0;a.mode='lamp';a.stun=9;a.lamp=p.clone().add(V(1.4,1,0));stream(()=>above(a,1),()=>a.lamp,0x62e8e0);msg('A fighter is sucked into the lamp.')}),
+'Summon weapon':()=>{held=(held+1)%3;weapons.forEach((w,i)=>w.visible=i==held);const p=hand(1);sparks(p,0xff5500,35,4);wave(G.position,0xff3300,3);msg(['Death scythe','Hell trident','Flame sword'][held]+' summoned.')},
+'Strike':()=>{if(entry)return;if(held<0)P['Summon weapon']();if(swing<=0){swing=.7;struck=false}},
+'Summon shadows':()=>power('open',()=>{for(let i=0;i<3;i++){const a=G.rotation.y+(i-1)*1.2;raise(G.position.clone().add(V(Math.sin(a)*2.5,0,Math.cos(a)*2.5)))}msg(army.length>=10?'His shadow army is full.':'Shadows claw out of the ground to serve him.')}),
+'Clone execution':execute,
+'Demon soldiers':()=>{summonImps();msg('His six generals follow him: '+KIT.map(k=>k[0].split(' ')[0]).join(', ')+'.')},
+'Portal entrance':entrance,
+'Jump slam':()=>{if(!jump&&!entry)vy=11},
+'3 fighters':()=>spawn(3),'8 fighters':()=>spawn(8)};
+for(const n in P){const b=document.createElement('button');b.textContent=n;b.onclick=P[n];document.getElementById('bar').append(b)}
+
+let start=null,mv={x:0,y:0},keys={},el=R.domElement;
+el.onpointerdown=e=>{start=e;el.setPointerCapture(e.pointerId)};el.onpointermove=e=>{if(start)mv={x:(e.clientX-start.clientX)/50,y:(e.clientY-start.clientY)/50}};
+el.onpointerup=el.onpointercancel=()=>{start=null;mv={x:0,y:0}};
+onkeydown=e=>{keys[e.key.toLowerCase()]=1};onkeyup=e=>{keys[e.key.toLowerCase()]=0};
+onresize=()=>{R.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()};onresize();spawn(3);
+// shoulder forward, shoulder out, elbow, finger curl
+const POSE={idle:[-.25,.35,-.6,.4],pull:[-1.5,.15,-.35,.1],open:[-.4,1.9,-.7,0],press:[-2.7,.4,-.2,0],down:[-.7,.5,-.1,1.2]};
+let last=0,lean=0;const drift=V(0,0,0);
+function frame(ms){
+ now=ms/1000;const dt=Math.min(Math.max(now-last,0),.05);last=now;
+ const v=V(mv.x+(keys.d||0)-(keys.a||0),0,mv.y+(keys.s||0)-(keys.w||0)).clampLength(0,1);
+ drift.lerp(cast?V(0,0,0):v,Math.min(1,dt*5));G.position.addScaledVector(drift,6*dt);G.position.clampLength(0,11.5);if(v.length()>.1&&!cast){G.position.clampLength(0,11.5);
+  let d=Math.atan2(v.x,v.z)-G.rotation.y;G.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*dt*9}
+ lean+=((cast?-.1:v.length()*.3)-lean)*dt*6;
+ if(vy||jump){vy-=28*dt;jump+=vy*dt;if(jump<=0){jump=0;vy=0;shake=.7;wave(G.position,0x62e8e0,6);rubble(G.position,18);sparks(G.position,0x62e8e0,25,5);near().forEach(f=>{if(f.position.distanceTo(G.position)<5){knock(f,G.position,9,7);hurt(f,2,'fall',2)}})}}
+ let pose=jump?'down':'idle';
+ if(cast){cast.t+=dt;pose=cast.t<.35?'open':cast.pose;if(cast.t>.6&&!cast.done){cast.done=true;cast.go();sparks(hand(0),0xc977ff);sparks(hand(1),0xc977ff)}if(cast.t>(cast.end||1.5))cast=null}
+ body.position.y=jump+Math.sin(now*2.2)*.14;body.rotation.x=lean;evil=Math.max(0,evil-dt);const laugh=cast&&cast.t<.6;
+ head.rotation.y=laugh?0:Math.sin(now*.9)*.2;head.rotation.x=laugh?-.35+Math.sin(now*28)*.13:.14;
+ flapT+=dt*(cast||jump?11:4);
+ wings.forEach(w=>w.parts.forEach((q,i)=>{const t=Math.sin(flapT-i*.9)*(.55-i*.05)*(cast?1.25:1)+(i?0:.2)+jump*.08-drift.length()*.15*i;
+  q.v+=((t-q.y)*(90-i*25)-q.v*(9-i*1.5))*dt;q.y+=q.v*dt;q.g.rotation.y=w.s*q.y*.8;q.g.rotation.z=w.s*q.y*.45*(i?1:.5)}));
+ if(swing>0){swing-=dt;const u=1-Math.max(0,swing)/.7,a=arms[1];
+  a.sh.rotation.x=u<.4?-.25-u/.4*2.5:-2.75+Math.min(1,(u-.4)/.25)*2.4;a.sh.rotation.z=.6-u*.8;a.el.rotation.x=-.35;
+  if(u>.55&&!struck){struck=true;const fwd=V(Math.sin(G.rotation.y),0,Math.cos(G.rotation.y));shake=.35;wave(G.position.clone().addScaledVector(fwd,2),0xff3300,2.5);
+   near().forEach(f=>{const d=f.position.clone().sub(G.position);if(d.length()<4.2&&d.normalize().dot(fwd)>.1){sparks(above(f,1.5),0xff3300,20,5);knock(f,G.position,8,6);hurt(f,3,'fall',1.4)}})}}
+ flames.forEach((f,i)=>f.scale.set(1,.8+Math.random()*.7+evil*.5,1));aura.intensity=.9+evil+Math.random()*.3;
+ if(Math.random()<dt*(cast?40:9))sparks(G.position.clone().add(V(Math.random()-.5,.3+Math.random()*3.5,-.4)),0xff4400,1,.8);chest.scale.x=1+Math.sin(now*2.2)*.015;
+ const p=POSE[pose],k=Math.min(1,dt*9);
+ arms.forEach(a=>{a.sh.rotation.x+=(p[0]+Math.sin(now*2+a.s)*.08-a.sh.rotation.x)*k;a.sh.rotation.z+=(a.s*p[1]-a.sh.rotation.z)*k;
+  a.el.rotation.x+=(p[2]-a.el.rotation.x)*k;a.fingers.forEach((f,i)=>{const c=-p[3]-Math.sin(now*3+i)*.08;f[0].rotation.x=c;f[1].rotation.x=c})});
+ tail.forEach((t,i)=>{const u=i/15;t.position.set(Math.sin(now*3-i*.55)*u*.6,(1.55-u*1.4)+jump*(1-u*.4),-u*u*.9-v.length()*u*1.2+Math.cos(now*3-i*.55)*u*.4)});
+ cape.visible=G.position.y>-.2;if(cape.visible)capeStep(dt||.016);else pts=null;
+ const yell=entry&&entry.t>9.1&&entry.t<11.2;maw.visible=!!yell;
+ if(yell){head.rotation.set(-.5+Math.sin(now*40)*.05,Math.sin(now*33)*.08,0);maw.scale.setScalar(1.15+Math.sin(now*30)*.12);tongue.rotation.x=.25+Math.sin(now*45)*.3;
+  arms.forEach(a=>{a.sh.rotation.set(-.5,0,a.s*1.7);a.el.rotation.x=-1.1});wings.forEach(w=>w.parts.forEach((q,i)=>q.g.rotation.y=w.s*(-.15-i*.05)));body.rotation.x=-.18}
+ clones=clones.filter(o=>{o.t-=dt;o.a+=dt*2;const f=near()[0],to=f?f.position:G.position;
+  o.g.position.lerp(V(to.x+Math.cos(o.a)*2.2,0,to.z+Math.sin(o.a)*2.2),dt*4);o.g.lookAt(to.x,0,to.z);
+  if(f&&Math.random()<dt*.5){sparks(above(f,1.5),0x9b59ff,8);knock(f,o.g.position,5,4);hurt(f,1,'fall',.9)}
+  if(o.t<=0){sparks(above(o.g,2),0x9b59ff);scene.remove(o.g)}return o.t>0});
+ const physics=f=>{f.vel.y-=22*dt;f.position.addScaledVector(f.vel,dt);
+  if(f.position.y<=0){f.position.y=0;f.vel.y=f.vel.y<-5?-f.vel.y*.3:0;const q=Math.pow(.02,dt);f.vel.x*=q;f.vel.z*=q}
+  const r=Math.hypot(f.position.x,f.position.z);if(r>12.3){f.position.x*=12.3/r;f.position.z*=12.3/r;f.vel.x*=-.4;f.vel.z*=-.4}};
+ const gait=(f,i,walk,flail,hit)=>{const s=Math.sin(now*8+i);f.legs.forEach((l,j)=>{const v=(j?s:-s)*walk;l.rotation.x=v*.7+flail*(j?.5:-.3);l.low.rotation.x=Math.max(0,-v)*1.1+walk*.15+flail*.8});
+  f.arms.forEach((l,j)=>{l.rotation.x=(j?-s:s)*walk*.6-flail*2.2-(hit>0&&j?Math.sin(hit*9)*2:0);l.rotation.z=(j?1:-1)*(.12+flail*.7);l.low.rotation.x=-.35-flail*.5})};
+ execStep(dt);impStep(dt);
+ foes.forEach((f,i)=>{f.stun-=dt;
+  if(f.mode=='held'){f.position.lerp(V(f.spot.x,.5+Math.sin(now*9)*.05,f.spot.z),Math.min(1,dt*5));f.body.rotation.set(0,0,Math.sin(now*11)*.08);f.body.position.y=0;
+   f.arms.forEach((l,j)=>{l.rotation.set(0,0,j?1.57:-1.57);l.low.rotation.x=0});f.legs.forEach((l,j)=>{l.rotation.x=Math.sin(now*9+j*3)*.5;l.low.rotation.x=.6});return}
+  if(f.mode=='lamp'){f.position.lerp(f.lamp,dt*2.5);f.rotation.y+=dt*15;f.scale.multiplyScalar(Math.max(0,1-dt*2));f.visible=f.scale.x>.05;return}
+  if(f.mode=='sink'){f.sunk+=dt;const u=Math.min(1,dt*.9);f.position.x+=(f.pit.x-f.position.x)*u;f.position.z+=(f.pit.z-f.position.z)*u;
+   f.position.y=-depth(Math.hypot(f.position.x-f.pit.x,f.position.z-f.pit.z),Math.min(1,f.sunk))-Math.min(3.6,f.sunk*f.sunk*.16+f.sunk*.2);f.rotation.y+=dt*(1+f.sunk);f.body.rotation.x=Math.sin(now*6+i)*.25;f.body.rotation.z=Math.sin(now*4+i)*.25;
+   f.scale.y=1;gait(f,i,.3,1,0);if(f.visible&&Math.random()<dt*8)sparks(V(f.position.x,.25,f.position.z),0xd4a857,3,1.5);f.visible=f.position.y>-5;return}
+  const dead=f.hp<=0,busy=f.stun>0||dead;let walk=0;
+  if(!busy){f.mode='';const t=(entry&&!G.visible?[...imps,...army]:[G,...imps,...army]).sort((a,b)=>a.position.distanceTo(f.position)-b.position.distanceTo(f.position))[0],to=t.position.clone().sub(f.position).setY(0);
+   if(to.length()>1.8){f.position.addScaledVector(to.normalize(),2*dt);walk=1}f.rotation.y=Math.atan2(to.x,to.z)}
+  if(f.mode=='float'&&!dead){f.vel.set(0,0,0);f.position.y+=(1.3-f.position.y)*dt*4}else physics(f);
+  const down=dead||f.mode=='fall',air=f.position.y>.2;
+  f.body.rotation.x+=((down?-1.5:walk*.12)-f.body.rotation.x)*dt*6;f.body.position.y+=((down?.25:0)-f.body.position.y)*dt*6;
+  f.scale.y+=((f.mode=='crush'?.45:1)-f.scale.y)*dt*8;
+  gait(f,i,walk,busy&&!dead?(air?1:.6):dead?.25:0,0)});
+ army.forEach((f,i)=>{f.hit-=dt;let walk=0;const t=near()[0];
+  if(f.position.y<-.02){f.position.y+=Math.min(-f.position.y,dt*2.2);gait(f,i,0,.3,0);return}
+  const slot=G.position.clone().add(V(Math.cos(i*1.26)*(2.5+(i>4)),0,Math.sin(i*1.26)*(2.5+(i>4)))),to=(t?t.position:slot).clone().sub(f.position).setY(0),d=to.length();
+  if(d>(t?1.6:.3)){f.position.addScaledVector(to.normalize(),Math.min(d,(t?5:6)*dt));walk=1}
+  if(d>.05)f.rotation.y=Math.atan2(to.x,to.z);
+  if(t&&d<=1.8&&f.hit<-.4){f.hit=.35;hurt(t,2,'fall',.8);knock(t,f.position,4,3);sparks(above(t,1.6),0xff3355,10,3)}
+  f.body.rotation.x=walk*.25;gait(f,i,walk,0,f.hit);
+  if(Math.random()<dt*4)sparks(above(f,.5+Math.random()*2),0x6b21a8,1,.6)});
+ const all=[...foes.filter(f=>f.hp>0&&f.mode!='lamp'),...army];
+ all.forEach((a,i)=>{[G,...all.slice(i+1)].forEach(o=>{const x=a.position.x-o.position.x,z=a.position.z-o.position.z,d=Math.hypot(x,z),m=o===G?1.5:.95;
+  if(d>.01&&d<m){const k=(m-d)/d*.5;a.position.x+=x*k;a.position.z+=z*k;if(o!==G){o.position.x-=x*k;o.position.z-=z*k}}})});
+ bits=bits.filter(e=>{e.t-=dt;e.v.y-=22*dt;e.o.position.addScaledVector(e.v,dt);if(e.o.position.y<.12){e.o.position.y=.12;e.v.y*=-.4;e.v.x*=.7;e.v.z*=.7}
+  e.o.rotation.x+=e.v.z*dt;e.o.rotation.z-=e.v.x*dt;if(e.t<0)scene.remove(e.o);return e.t>=0});
+ sandStep(dt);
+ fx=fx.filter(e=>{e.t+=dt;const q=e.t/e.life;e.up(e.mesh,q,dt);if(e.mesh.material)e.mesh.material.opacity=Math.max(0,1-q);if(q>=1)scene.remove(e.mesh);return q<1});
+ shake*=Math.pow(.02,dt);const far=Math.max(1,.85/camera.aspect);
+ camera.position.set(G.position.x*.6+(Math.random()-.5)*shake,7.5*far,G.position.z+11*far+(Math.random()-.5)*shake);camera.lookAt(G.position.x*.6,1,G.position.z);
+ R.render(scene,camera);
+}
+// ---------- Mr Geeny story cutscene ----------
+maw.name='maw';head.name='head';wings.forEach(w=>w.parts[0].g.name='wing'+w.s);
+const synth=typeof speechSynthesis!='undefined'?speechSynthesis:null;
+function narrate(text){if(!synth)return;const u=new SpeechSynthesisUtterance(text.replace(/[\u201c\u201d]/g,'').replace(/\u2026/g,'... '));
+ const v=synth.getVoices().filter(v=>/^en/i.test(v.lang));u.voice=v.find(v=>/male|daniel|george|david/i.test(v.name)&&!/female/i.test(v.name))||v[0]||null;u.lang='en-GB';u.pitch=.45;u.rate=.78;synth.speak(u)}
+let story=null;
+function buildStory(){
+ const sc=new T.Scene(),sky=new T.Color(0x2a1a48);sc.background=sky;sc.fog=new T.Fog(sky,25,70);
+ const hemi=new T.HemisphereLight(0xfff0d8,0x3a2448,.8),key=new T.DirectionalLight(0xffdcae,.85);key.position.set(5,9,8);key.castShadow=true;
+ Object.assign(key.shadow.camera,{left:-14,right:14,top:14,bottom:-14});sc.add(hemi,key);
+ const marble=M(0xe8d5b0),red=M(0x8a1224),sandM=M(0xd6a458,{roughness:1}),stone=M(0x7b7280),night=M(0x171022);
+ const floor=add(sc,box(60,.4,60),sandM,0,-.2,0);floor.receiveShadow=true;floor.castShadow=false;
+ function person(skinC,robe,o={}){const g=grp(sc),sk=M(skinC,{flatShading:false}),cl=M(robe),b=grp(g);
+  add(b,cyl(.34,o.tail?.25:.55,o.tail?1.5:1.1,16),cl,0,o.tail?1.35:1.25,0);add(b,ball(.36,3),cl,0,1.95,0).scale.set(1.25,.62,.8);
+  add(b,ring(.56,.035),gold,0,.72,0,1.57).visible=!o.tail;add(b,box(.16,1,.05),M(o.sash||0xe8c060),0,1.5,.37,0,0,.55);add(b,ring(.2,.04),gold,0,2.12,0,1.57);
+  g.legs=o.tail?[]:[-1,1].map(x=>{const hip=grp(b,x*.19,.95,0);add(hip,cyl(.14,.11,.48,10),night,0,-.24,0);const k=grp(hip,0,-.48,0);add(k,cyl(.11,.08,.45,10),sk,0,-.22,0);add(k,box(.2,.11,.38),M(0x3a2010),0,-.47,.08);hip.k=k;return hip});
+  if(o.cape)add(b,new T.CylinderGeometry(.45,.95,1.9,16,1,true,1.8,2.7),M(o.cape,{side:T.DoubleSide}),0,1.15,-.05);add(b,ring(.38,.06),gold,0,1.25,0,1.57);
+  const head=grp(b,0,2.45,0);add(head,cyl(.13,.15,.25),sk,0,-.35,0);add(head,ball(.36),sk).scale.y=1.12;add(head,cone(.07,.2),sk,0,-.04,.37,1.57);[-1,1].forEach(x=>{add(head,ball(.08,2),sk,x*.36,0,0).scale.set(.5,1,.8);add(head,box(.14,.025,.03),dark,x*.13,.16,.345)});
+  add(head,ring(.09,.018,3.14),M(0x8a3a3a),0,-.2,.335,0,0,3.14);if(!o.crown&&!o.knot){add(head,ball(.37,3),M(o.hair||0x1c100a),0,.06,-.09);if(o.long)add(head,cyl(.3,.24,.7,12),M(o.hair||0x1c100a),0,-.3,-.2);else add(head,ring(.33,.09),M(o.hood||0x3a2414),0,.24,-.02,1.35)}
+  const eyes=[-1,1].map(x=>{add(head,ball(.075,1),hair.clone(),x*.13,.08,.31).material.color.set(0xffffff);return add(head,ball(.038,1),dark,x*.13,.08,.375)});
+  const brows=[-1,1].map(x=>add(head,box(.2,.05,.06),night,x*.14,.23,.35));const mouth=add(head,ball(.1,1),night,0,-.18,.32);
+  if(o.beard)add(head,cone(.26,.65),M(o.beard),0,-.5,.2,3.14);
+  if(o.crown){add(head,cyl(.3,.33,.2),gold,0,.42,0);for(let i=0;i<6;i++)add(head,cone(.07,.24,4),gold,Math.cos(i*1.05)*.28,.62,Math.sin(i*1.05)*.28)}
+  else if(o.knot){add(head,cyl(.15,.18,.14),gold,0,.43,0);add(head,cone(.15,.55),night,.05,.75,0,0,0,-.3)}
+  else add(head,new T.SphereGeometry(.4,12,8,0,6.29,0,1.4),M(o.hood||0x3a2414),0,.08,-.04,-.25);
+  const arms=[-1,1].map(x=>{const sh=grp(b,x*.46,1.95,0);add(sh,ball(.15,1),cl);add(sh,cyl(.14,.1,.6),cl,0,-.3,0);const el=grp(sh,0,-.6,0);add(el,cyl(.09,.075,.55),sk,0,-.27,0);
+   add(el,ring(.09,.025),gold,0,-.45,0,1.57);const h=grp(el,0,-.58,0);add(h,box(.17,.16,.08),sk,0,-.06,0);
+   const f=[-.06,-.02,.02,.06].map(px=>{const j=grp(h,px,-.14,0);add(j,box(.033,.17,.05),sk,0,-.08,0);return j});add(h,box(.045,.12,.05),sk,-x*.11,-.07,.02,0,0,-x*.7);return{x,sh,el,f}});
+  if(o.tail)g.tail=[...Array(10)].map((_,i)=>add(b,ball(.3-i*.022),M(0x62e8e0,{transparent:true,opacity:.8-i*.05,emissive:0x0c5c66}),0,.6-i*.07,0));
+  Object.assign(g,{b,head,brows,mouth,arms,eyes,skin:sk,walkT:0});return g}
+ const genie=person(0x8e4cc4,0x1f7f8c,{knot:1,tail:1}),king=person(0xc98d62,0x8a1224,{crown:1,beard:0x2a1a10,cape:0x3a1060}),
+  crowd=[...Array(12)].map((_,i)=>person([0xc98d62,0x8a5a3b,0xe2ac82][i%3],[0x355c8c,0x6b7f3a,0xa8642a,0x6a4a7a][i%4],{hood:[0xe8d5b0,0x3a2414,0x5c2020][i%3],beard:i%4?0:0x8a8088,long:i%3==1,hair:[0x1c100a,0x5a3418,0x9a9296][i%3]})),
+  digger=person(0x8a5a3b,0x5a4a34,{hood:0x2a3a50});
+ // palace hall
+ const hall=grp(sc);add(hall,box(5,.5,4),marble,0,.25,-6);add(hall,box(3,.5,2.4),red,0,.75,-6.3);add(hall,box(1.8,3,.3),gold,0,2.4,-7.4);add(hall,box(2.4,.03,11),red,0,.02,0);
+ for(let i=0;i<10;i++){const x=i%2?6:-6,z=-8+Math.floor(i/2)*3.2;add(hall,cyl(.45,.55,6,12),marble,x,3,z);add(hall,box(1.3,.3,1.3),gold,x,6.1,z);add(hall,box(.1,2.6,1),red,x*.9,3.6,z)}
+ [-3.5,0,3.5].forEach(x=>{add(hall,box(3,7,.5),marble,x*1.05,3.5,-9);add(hall,ring(1,.14,3.14),gold,x,4.6,-8.7)});
+ const gifts=grp(sc);for(let i=0;i<90;i++){const s=i%2?-1:1;add(gifts,i%7?cyl(.18,.18,.07):new T.OctahedronGeometry(.25),i%7?gold:M(i%14?0x2299ff:0xff3355),s*(2.6+(i*7%11)*.2),.08+(i%5)*.09,-3+(i*13%17)*.25,i,0,i*2)}
+ // city
+ const city=grp(sc);const towers=[...Array(16)].map((_,i)=>{const g=grp(city,(i%8-3.5)*3.3+(i>7?1.5:0),0,-7-(i>7?6:0)),h=3+(i*5%7)*.7;
+  add(g,box(2,h,2),marble,0,h/2,0);add(g,new T.SphereGeometry(1.05,14,8,0,6.29,0,1.57),i%3?gold:M(0x1f7f8c),0,h,0);add(g,cone(.1,.9),gold,0,h+1.4,0);
+  for(let y=1;y<h-.4;y+=1.1)[-.5,.5].forEach(x=>add(g,box(.35,.55,.08),night,x,y,1.02));return g});
+ const paving=grp(sc);for(let i=0;i<150;i++)add(paving,box(1.15,.04,1.15),M([0xbfa27a,0xa88a62,0xccb08a][i%3]),(i%15-7)*1.2,.01,(Math.floor(i/15)-5)*1.2).castShadow=false;
+ const palm=(p,x,z)=>{for(let i=0;i<6;i++)add(p,cyl(.14,.18,.65,8),M(0x7a5230),x+i*i*.012,.32+i*.6,z);for(let k=0;k<7;k++){const a=k*.9;add(p,cone(.28,2.2,4),M(0x2f7a38),x+.45+Math.cos(a),3.75,z+Math.sin(a),0,-a,1.35+.25*(k%2)).scale.z=.2}};
+ towers.forEach((g,i)=>{const h=3+(i*5%7)*.7;[0,h*.55,h].forEach(y=>add(g,box(2.25,.14,2.25),stone,0,y+.05,0));add(g,box(.6,1,.1),night,0,.5,1.02);add(g,ring(.3,.07,3.14),gold,0,1,1.06);
+  for(let y=1.5;y<h-.4;y+=1.1)[-.5,.5].forEach(x=>{add(g,ring(.175,.04,3.14),gold,x,y+.28,1.05);add(g,box(.5,.07,.18),stone,x,y-.3,1.07)});
+  if(i%3==0){add(g,cyl(.25,.3,h+2,10),marble,1.3,(h+2)/2,.8);add(g,ring(.38,.08),gold,1.3,h+1.3,.8,1.57);add(g,cone(.34,.9,10),M(0x1f7f8c),1.3,h+2.45,.8)}
+  if(i<8&&i%2)add(g,box(.45,1.5,.04),red,-.85,h-1.1,1.04)});
+ for(let i=0;i<4;i++){const x=(i<2?-1:1)*(5+i%2*3),z=i%2?-3:-.5;const st=grp(city,x,0,z);[-.8,.8].forEach(a=>add(st,cyl(.05,.05,1.9),stone,a,.95,0));add(st,box(2,.12,1.2),M(i%2?0xb83040:0x2060a0),0,1.9,.15,.25);add(st,box(1.7,.7,.7),M(0x7a5230),0,.35,0);for(let k=0;k<7;k++)add(st,ball(.13,1),M([0xe08020,0x70a030,0xc03030][k%3]),-.66+k*.22,.82,.1)}
+ [[-9,1],[9,0],[-7,-5],[7.5,-5]].forEach(q=>palm(city,q[0],q[1]));
+ for(let i=0;i<10;i++){const x=i%2?5.4:-5.4,z=-8+Math.floor(i/2)*3.2;add(hall,cyl(.12,.07,.35),gold,x,2.6,z);add(hall,cone(.14,.45),new T.MeshBasicMaterial({color:0xffa020}),x,3,z)}
+ for(let i=0;i<9;i++)add(hall,new T.OctahedronGeometry(.22),gold,0,.06,-3+i*.9).scale.y=.15;
+ const sky2=grp(sc);for(let i=0;i<120;i++){const a=i*2.4;add(sky2,ball(.05,0),new T.MeshBasicMaterial({color:0xffffff,fog:false}),Math.cos(a)*(8+i%23),6+i%11,-18-Math.sin(a)*6).castShadow=false}
+ const cave=grp(sc);for(let i=0;i<40;i++){const a=i/40*4.4+2.5;add(cave,new T.DodecahedronGeometry(.6+i%4*.25),M(0x2a1c24),Math.cos(a)*(3.6+i%3*.5),(i*7%9)*.55,Math.sin(a)*3.4,i,i*2,0)}
+ const mega=grp(sc);const winM=new T.MeshBasicMaterial({color:0xffc860});
+ for(let i=0;i<80;i++){const x=(i%16-7.5)*3.6+(i%3),z=-14-Math.floor(i/16)*6,h=2+(i*7%9)*.8;add(mega,box(2.2,h,2.2),M(i%2?0x5a4a70:0x8a7458),x,h/2,z).castShadow=false;
+  if(i%3==0)add(mega,new T.SphereGeometry(1.15,12,8,0,6.29,0,1.57),gold,x,h,z);for(let y=.8;y<h-.3;y+=1)[-.55,0,.55].forEach(a=>add(mega,box(.24,.4,.05),winM,x+a,y,z+1.13).castShadow=false)}
+ add(mega,cyl(1,1.6,13,12),marble,0,6.5,-34);add(mega,cone(1.8,4,12),gold,0,15,-34);
+ const lamp=grp(sc);add(lamp,ball(.4),gold,0,.35,0).scale.set(1.5,.7,1);add(lamp,cyl(.05,.14,.8),gold,.75,.55,0,0,0,-1.1);add(lamp,ring(.22,.045),gold,-.65,.4,0);add(lamp,cone(.16,.3),gold,0,.72,0);
+ const rocks=[...Array(14)].map(()=>add(sc,new T.DodecahedronGeometry(.17),stone));
+ const dust=[...Array(70)].map((_,i)=>add(sc,new T.TetrahedronGeometry(.06+i%3*.04),M(0xe6bd80,{emissive:0x3a2410})));
+ const demon=G.clone();demon.children.filter(o=>o.isLight).forEach(o=>demon.remove(o));sc.add(demon);
+ const horns=grp(genie.head),wings=grp(genie.b,0,1.8,-.35);[-1,1].forEach(x=>{add(horns,cone(.13,.8),bone,x*.3,.65,0,0,0,-x*.6);
+  const s=new T.Shape();[[0,0],[1,1.2],[2.4,1.3],[2,.3],[1.5,.5],[1.2,-.4],[.6,0],[.3,-.6]].forEach((p,i)=>s[i?'lineTo':'moveTo'](x*p[0],p[1]));add(wings,new T.ShapeGeometry(s),M(0x3a050c,{side:T.DoubleSide}))});
+ const glowL=new T.PointLight(0x62e8e0,0,12);sc.add(glowL);
+ return{sc,sky,hemi,key,genie,king,crowd,digger,hall,gifts,city,towers,lamp,rocks,dust,demon,horns,wings,glowL,paving,sky2,cave,mega}}
+
+function face(p,mood){const b={calm:0,happy:-.15,sad:-.45,angry:.5,shout:.55,fear:-.35}[mood];
+ p.brows.forEach((o,i)=>o.rotation.z=(i?1:-1)*b);const open=mood=='shout'||mood=='fear';
+ p.mouth.scale.set(mood=='happy'?1.3:.8,open?.8+Math.abs(Math.sin(now*12))*.5:mood=='happy'?.45:.18,.4)}
+const HANDS={rest:[0,.15,-.15,.2],bow:[-.5,.1,-1.6,0],open:[-.9,.6,-.9,0],raise:[-2.6,.45,-.3,0],point:[-1.55,.05,-.05,1.5],fist:[-.4,.2,-1.7,1.7],cover:[-1.15,-.25,-2.05,.3],throw:[-2.4,.3,-.8,1.2]};
+function hands(p,name,dt){const h=HANDS[name];p.arms.forEach(a=>{const q=name=='point'&&a.x<0||name=='throw'&&a.x<0?HANDS.rest:h,k=Math.min(1,dt*7);
+ a.sh.rotation.x+=(q[0]-a.sh.rotation.x)*k;a.sh.rotation.z+=(a.x*q[1]-a.sh.rotation.z)*k;a.el.rotation.x+=(q[2]-a.el.rotation.x)*k;
+ a.f.forEach((f,i)=>f.rotation.x=name=='point'&&a.x>0&&i==1?0:-q[3])})}
+function act(p,x,z,ry,mood,h,dt){p.visible=true;const moved=Math.hypot(x-p.position.x,z-p.position.z),w=moved>.004&&moved<1?Math.sin(now*9+x):0;p.legs.forEach((l,j)=>{l.rotation.x=(j?w:-w)*.65;l.k.rotation.x=Math.max(0,j?-w:w)});p.position.set(x,p.position.y,z);p.rotation.y=ry;face(p,mood);hands(p,h,dt);p.b.position.y=Math.sin(now*2+x)*.03;p.head.rotation.x=mood=='sad'?.35:0;
+ if(p.tail)p.tail.forEach((t,i)=>{t.position.x=Math.sin(now*3-i*.6)*i*.04;t.position.z=Math.cos(now*3-i*.6)*i*.03})}
+const CHAPTERS=['I. The Servant','II. The Wishes','III. The Warning','IV. The Fall','V. The Betrayal','VI. The Burial','VII. The Darkness','VIII. The Finder','IX. The Return','X. The Price','XI. Free'];
+const LINES=[['A desert king owned a lamp. In it lived Geeny.','Geeny: \u201cI am yours to command, my king.\u201d'],['Geeny gave him gold, halls and victories.','The king: \u201cMore! It is not enough!\u201d'],
+ ['King: \u201cBuild me a city that touches the sky!\u201d','Geeny: \u201cThe sand cannot hold it. People will die.\u201d'],['Bound by the wish, Geeny raised the city.','Then the desert opened and swallowed it.'],
+ ['King: \u201cThe genie did this! He cursed us!\u201d','Geeny: \u201cI warned you\u2026 please, believe me!\u201d'],['The king forced him back into the lamp.','No one spoke for him. The sand closed overhead.'],
+ ['A thousand years alone. \u201cI only did what you asked.\u201d','His sorrow burned into hatred.'],['A traveller dug up an old lamp.','Something inside was waiting.'],['Mr Geeny: \u201cMake a wish.\u201d','\u201cEvery wish has a price. Now you will pay it.\u201d'],['He seized the traveller by the throat and lifted him from the ground.','The traveller kicked and struggled\u2026 until he moved no more.'],['Geeny rose into the sky, and saw a mighty city shining below.','Mr Geeny: \u201cNo more masters. You are all mine to rule. I have finally escaped!\u201d']];
+const CLOSE=[[[.4,2.7,3],[0,2.7,2.6],[0,2.4,0]],[[1.3,3.6,2.2],[1.5,3.5,1.6],[1.6,3.3,-1]],[[-.6,2.7,2],[-1,2.6,1.4],[-1.3,2.4,-1]],null,[[.6,2.6,3.4],[0,2.4,2.7],[0,2.2,0]],null,[[0,2.6,2.8],[0,2.5,2.1],[0,2.4,0]],null,[[1,3.2,6],[0,3.4,5],[0,3.6,0]],[[-3.6,4,5],[-3,4,4],[-2,3,1]],[[2,8,9],[0,8.5,7],[0,8.6,0]]];
+const sub=document.createElement('div');sub.style.cssText='position:absolute;left:8px;right:8px;bottom:calc(58px + env(safe-area-inset-bottom,0px));text-align:center;font-size:1.05rem;background:rgba(0,0,0,.65);padding:8px;border-radius:8px;display:none';document.body.append(sub);
+const SHOTS=[ // seconds, caption, camera from, camera to, look at
+ [10,'Long ago, Geeny lived in a lamp and served a desert king.',[5,3.5,9],[2,2.8,5],[0,2,-2]],
+ [10,'He filled the palace with gold. The king laughed, and wanted more.',[-4,2.5,6],[-1,3,4],[0,1.8,-2]],
+ [10,'King: \u201cA city to touch the sky!\u201d  Geeny: \u201cThe sand cannot hold it.\u201d',[1.2,3,3.6],[-1.2,3,3.6],[0,2.4,-1]],
+ [10,'But a wish is a wish. The city rose, and then the desert took it.',[0,6,15],[4,4,12],[0,3,-8]],
+ [12,'King: \u201cThe genie did this!\u201d  And the people believed him.',[6,4,8],[1,3,5],[0,2,0]],
+ [9,'They sealed him in his lamp and buried it under the sand.',[3,3,5],[1,1.6,3],[0,.5,0]],
+ [12,'A thousand years in the dark. His sorrow burned into hatred.',[0,2.5,6],[0,2.8,3.6],[0,2.5,0]],
+ [8,'Then someone found the lamp\u2026',[3,2.5,5],[1.5,2,4],[0,1,0]],
+ [11,'Mr Geeny: \u201cMake a wish.\u201d',[0,2,12],[2,4,9],[0,3.2,0]],
+ [12,'',[1,4,11],[-1,3.5,9],[-1,3,0]],
+ [17,'',[0,9,9],[2,11,13],[0,5,-12]]];
+function lineAt(x){let n=0;while(n<SHOTS.length&&x>SHOTS[n][0]){x-=SHOTS[n][0];n++}return n*2+(n<SHOTS.length&&CLOSE[n]&&x>SHOTS[n][0]*.55?1:0)}
+function storyStep(dt){const s=story;if(synth&&synth.speaking&&lineAt(s.t+dt)!=lineAt(s.t)&&(s.wait=(s.wait||0)+dt)<9){}else{s.t+=dt;s.wait=0}let n=0,t=s.t;while(n<SHOTS.length&&t>SHOTS[n][0]){t-=SHOTS[n][0];n++}
+ if(n>=SHOTS.length)return endStory();const [len,cap,A,B,LK]=SHOTS[n],close=CLOSE[n],c2=close&&t>len*.55,a=c2?close[0]:A,b=c2?close[1]:B,look=c2?close[2]:LK,u=c2?(t/len-.55)/.45:t/len,cut=n!=s.n,{sc,genie,king,crowd,digger,lamp,demon}=s.w,w=s.w;
+ if(cut)s.said='';const line=c2?LINES[n][1]:LINES[n][0];if(line!=s.said){s.said=line;narrate(line.replace(/^(King|The king|Geeny|Mr Geeny): /,'$1 said. '));sub.innerHTML='<small style="color:#f4c430">'+CHAPTERS[n]+'</small><br>'+line}
+ if(cut){s.n=n;msg('');if(n==3||n==8)sound(false)}
+ [genie,king,digger,demon,...crowd].forEach(p=>p.visible=false);w.hall.visible=n<3;w.gifts.visible=n==1||n==2;w.city.visible=n==3||n==4;w.paving.visible=w.city.visible;w.sky2.visible=n>=5;w.cave.visible=n==6;w.mega.visible=n==10;
+ const dm=demon.getObjectByName('maw'),dh=demon.getObjectByName('head'),da=[0,1].map(i=>demon.getObjectByName('sh'+i));dm.visible=false;dh.rotation.set(.1,0,0);da.forEach((a,i)=>{a.rotation.set(-.25,0,(i?1:-1)*.35);a.children.forEach(c=>{if(c.isGroup)c.rotation.x=-.5})});digger.rotation.z=0;
+ [-1,1].forEach(x=>{const g=demon.getObjectByName('wing'+x);if(g){g.rotation.y=x*(.15+Math.sin(now*5)*.55);g.rotation.z=x*Math.sin(now*5-.8)*.25}});
+ w.rocks.forEach(r=>r.visible=false);w.dust.forEach(d=>d.visible=false);lamp.visible=n==0||n==5||n==7;lamp.position.set(0,0,0);w.horns.scale.setScalar(.001);w.wings.scale.setScalar(.001);
+ genie.skin.color.set(0x8e4cc4);genie.position.y=0;king.position.y=0;w.glowL.intensity=0;w.sky.set(n<3?0x2a1a48:n<5?0xd9884a:n==6?0x070208:0x141a3a);w.hemi.intensity=n==6?.15:.8;w.key.intensity=n==6?.35:.85;
+ const dt2=cut?1:dt;let shakeS=0;
+ const swirl=(y,r)=>w.dust.forEach((d,i)=>{d.visible=true;const q=(now*.7+i/70)%1,an=i*2.4+now*4;d.position.set(Math.cos(an)*r*(1-q*.5),q*y,Math.sin(an)*r*(1-q*.5))});
+ if(n==0){const up=Math.min(1,Math.max(0,(t-1.2)/2.5));act(king,0,-5.8,0,up>.6?'happy':'calm','rest',dt2);king.position.y=1;
+  if(t>1.2){act(genie,0,0,3.14,'calm',t>4?'bow':'open',dt2);genie.scale.setScalar(.05+up*.95);genie.position.y=(1-up)*.5;genie.b.rotation.x=t>4?.3:0;if(t<4)swirl(3,1.2)}w.glowL.position.set(0,1,1);w.glowL.intensity=2*(1-up*.6)}
+ if(n==1){genie.b.rotation.x=0;genie.scale.setScalar(1);act(genie,-1.6,0,.5,'happy','raise',dt2);act(king,1.6,-1,-.5,'happy',Math.sin(t*3)>0?'raise':'open',dt2);w.gifts.position.y=-1.5+Math.min(1.5,t*.45);king.b.position.y+=Math.abs(Math.sin(t*7))*.1;swirl(4,3)}
+ if(n==2){const g=t>3.5;act(king,1.3,-1,-1,'shout',g?'fist':'point',dt2);act(genie,-1.3,-1,1,g?'sad':'fear',g?'open':'cover',dt2);genie.head.rotation.y=g?Math.sin(t*7)*.3:0}
+ if(n==3){genie.head.rotation.y=0;act(genie,-2,1,3.14,'sad','raise',dt2);act(king,2,1,3.14,t<3?'happy':'fear',t<3?'raise':'cover',dt2);
+  w.towers.forEach((o,i)=>{const rise=Math.min(1,t/2.2),fall=Math.max(0,t-3-i%5*.25);o.position.y=(rise-1)*8-fall*fall*1.1;o.rotation.z=(i%2?1:-1)*Math.min(.5,fall*.18)});
+  if(t>3){shakeS=.35;w.dust.forEach((d,i)=>{d.visible=true;const q=(t*.5+i/70)%1;d.position.set((i%14-7)*1.6,q*4,-5-i%5*2)})}}
+ if(n==4){w.towers.forEach((o,i)=>{o.position.y=-2-i%4;o.rotation.z=(i%2?.3:-.3)});act(genie,0,0,0,t<4?'fear':'sad',t<3?'open':'cover',dt2);genie.b.rotation.x=t>5?.45:0;genie.position.y=t>5?-.4:0;
+  act(king,-2.3,.8,1.9,'shout','point',dt2);crowd.forEach((p,i)=>{const an=.9+i*.41,r=Math.max(3.2+i%2,7-t);act(p,Math.sin(an)*r*(i%2?1:-1),Math.cos(an)*r*.5-1.5,0,'shout',i%3==0&&t>3?(Math.sin(t*6+i)>0?'throw':'point'):i%3==1?'fist':'point',dt2);p.rotation.y=Math.atan2(-p.position.x,-p.position.z)});
+  if(t>3)w.rocks.forEach((r,i)=>{const q=(t*.9+i*.13)%1,p=crowd[i%12].position;r.visible=true;r.position.set(p.x*(1-q),2.8-q*1.2+Math.sin(q*3.14)*1.6,p.z*(1-q));r.rotation.x=t*9})}
+ if(n==5){const u2=Math.max(0,(t-2.5)/3);if(t<2.5){act(genie,-1.2,-.5,.9,'fear','open',dt2);const k=Math.max(.05,1-t/2.5);genie.scale.setScalar(k);genie.position.set(-1.2*k,(1-k)*.8,-.5*k);swirl(1.8,1)}
+  lamp.position.y=-u2*1.6;act(king,2.4,-1.5,-.9,'angry','fist',dt2);if(u2>0)w.dust.forEach((d,i)=>{d.visible=true;const q=(now+i/70)%1,an=i*2.4+now*3;d.position.set(Math.cos(an)*(1.6-q*1.6),.05+(1-q)*.3,Math.sin(an)*(1.6-q*1.6))})}
+ if(n==6){genie.scale.setScalar(1);act(genie,0,0,0,t<3?'sad':t<7?'angry':'shout',t<3?'cover':t<6?'fist':'open',dt2);genie.b.rotation.x=t<3?.4:t<6?.15:-.2;
+  const k=Math.min(1,Math.max(0,(t-2.5)/4));genie.skin.color.set(0x8e4cc4).lerp(new T.Color(0x6e1420),k);w.horns.scale.setScalar(.001+Math.min(1,Math.max(0,(t-3.5)/1.5)));
+  w.wings.scale.setScalar(.001+Math.min(1,Math.max(0,(t-5.5)/1.5)));w.wings.rotation.x=Math.sin(now*5)*.15;genie.eyes.forEach(e=>e.material=k>.6?eye:dark);
+  w.glowL.color.set(0xff2200);w.glowL.position.set(0,2,2);w.glowL.intensity=k*3+Math.sin(now*9)*.3;if(k>.3)swirl(5,1.8);if(t>7){shakeS=.2;if(!s.yell){s.yell=true;sound(true)}}}
+ if(n==7){genie.eyes.forEach(e=>e.material=dark);act(digger,-1.3,0,1.57,t<3?'happy':'fear',t<3.2?'bow':'cover',dt2);digger.b.rotation.x=t<3.2?.55:-.25;lamp.rotation.z=t>2?Math.sin(t*40)*.15:0;if(t>2){swirl(4,1);w.glowL.color.set(0xff2200);w.glowL.position.set(0,1,0);w.glowL.intensity=3}}
+ if(n==8){const up=Math.min(1,t/2.5);demon.visible=true;demon.position.set(0,-4*(1-up)*(1-up),0);demon.rotation.y=0;demon.scale.setScalar(1.25);act(digger,-2.6,1.2,1.57,'fear','cover',dt2);digger.position.y=0;
+  w.glowL.color.set(0xff2200);w.glowL.position.set(0,2,3);w.glowL.intensity=3;swirl(6,3);if(t<4)shakeS=.3;if(t>2.5&&!s.roar){s.roar=true;sound(true)}}
+ if(n==9){const lift=Math.min(1,t/2.5),dead=Math.max(0,t-8.5),kick=Math.max(0,1-Math.max(0,t-6)/2.5);demon.visible=true;demon.position.set(0,0,0);demon.rotation.y=-1.5708;demon.scale.setScalar(1.25);
+  const a=da[1],el=a.children.find(c=>c.isGroup);a.rotation.set(dead?-.5:-.7-lift*.9,0,.1);el.rotation.x=-.15;demon.updateMatrixWorld(true);
+  act(digger,digger.position.x,digger.position.z,1.57,'fear',dead?'rest':'cover',dt2);const h=el.localToWorld(V(0,-.95,0));
+  if(!dead){digger.position.set(h.x,Math.max(0,h.y-2.1)*lift,h.z);digger.legs.forEach((l,j)=>{l.rotation.x=Math.sin(now*13+j*3.14)*.9*kick*lift;l.k.rotation.x=.4+Math.max(0,Math.sin(now*13+j*3.14))*kick});digger.b.rotation.x=Math.sin(now*9)*.15*kick}
+  else{const q=Math.min(1,dead/.7);digger.position.set(h.x-.3,(1-q*q)*1.4+q*.35,h.z);digger.rotation.z=q*1.5;digger.b.rotation.x=0;digger.head.rotation.x=.6;digger.mouth.scale.set(1,.15,.4);digger.eyes.forEach(e=>e.visible=false)}
+  w.glowL.color.set(0xff2200);w.glowL.position.set(-1,4,3);w.glowL.intensity=2.5}
+ if(n!=9)digger.eyes.forEach(e=>e.visible=true);
+ if(n==10){const up=Math.min(1,t/6),talk=t>17*.55,yell=t>14;demon.visible=true;demon.position.set(0,up*(2-up)*6,0);demon.scale.setScalar(1.25);demon.rotation.y=talk?0:3.1416;w.sky.set(0x351040);
+  if(talk)da.forEach((a,i)=>a.rotation.set(-.5,0,(i?1:-1)*(yell?1.8:1)));
+  if(yell){dm.visible=true;dm.scale.setScalar(1.2+Math.sin(now*30)*.15);dh.rotation.set(-.55+Math.sin(now*40)*.06,0,0);shakeS=.6;if(!s.end){s.end=true;sound(true);sound(false)}}
+  else if(talk)dh.rotation.x=Math.sin(now*9)*.08;
+  w.glowL.color.set(0xff2200);w.glowL.position.set(0,demon.position.y+2,3);w.glowL.intensity=yell?5:2}
+ const far=Math.max(1,.85/camera.aspect),L=V(...look);camera.position.set(...a).lerp(V(...b),u).sub(L).multiplyScalar(far).add(L);
+ camera.position.x+=(Math.random()-.5)*shakeS;camera.position.y+=(Math.random()-.5)*shakeS;camera.lookAt(L);R.render(sc,camera)}
+let storyWorld=null,skip=null;
+function play(){if(story)return;if(synth)synth.cancel();sound(false);storyWorld=storyWorld||buildStory();story={t:0,n:-1,w:storyWorld};
+ document.getElementById('bar').style.display='none';skip.style.display='block';sub.style.display='block'}
+function endStory(){story=null;if(synth)synth.cancel();document.getElementById('bar').style.display='grid';skip.style.display='none';sub.style.display='none';msg('That is how Mr Geeny was made. Test his powers.')}
+skip=document.createElement('button');skip.textContent='Skip story';skip.style.cssText='position:absolute;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));display:none';skip.onclick=endStory;document.body.append(skip);
+const pb=document.createElement('button');pb.textContent='\u25B6 His story';pb.onclick=play;document.getElementById('bar').append(pb);
+R.setAnimationLoop(ms=>{if(!story)return frame(ms);now=ms/1000;const dt=Math.min(Math.max(now-last,0),.05);last=now;storyStep(dt||.016)});
+</script></body></html>

@@ -83,6 +83,7 @@ function enemyStep(e, dt) {
   if (e.arrested) { e.mesh.position.copy(e.pos); return; }
   if (stunned(e, dt)) return;
   if (e.regent) return regentStep(e, dt);
+  if (e.gn) return gnStep(e, dt);
   if (e.thug) return thugStep(e, dt);
   let T = inCar ? inCar.pos : P.pos, npc = null;
   const dp = dist2(T, e.pos);
