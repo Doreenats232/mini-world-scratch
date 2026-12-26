@@ -27,8 +27,9 @@ function trafficStep(c, dt) {
   const a = c.ai, fx = a.axis === 'x' ? a.dir : 0, fz = a.axis === 'z' ? a.dir : 0; let block = false;
   const chk = (p, r) => { const dx = p.x - c.pos.x, dz = p.z - c.pos.z, al = dx * fx + dz * fz, lat = Math.abs(dx * fz - dz * fx); if (al > 0.5 && al < 8 && lat < r) block = true; };
   chk(P.pos, 2.2); for (const o of cars) if (o !== c) chk(o.pos, 2.4); for (const q of citizens) if (!q.hidden && !q.dead) chk(q.pos, 1.8); for (const n of npcs) chk(n.pos, 1.8);
+  block = block || c.stopT > 0;
   c.speed += ((block ? 0 : 9) - c.speed) * Math.min(1, dt * (block ? 4 : 1.2));
-  if (block && c.speed < 0.6 && dist2(c.pos, P.pos) < 10) { a.horn = (a.horn || 0) + dt; if (a.horn > 2.5) { a.horn = 0; sfxAt(c.pos, 'horn'); } }
+  if (block && !(c.stopT > 0) && c.speed < 0.6 && dist2(c.pos, P.pos) < 10) { a.horn = (a.horn || 0) + dt; if (a.horn > 2.5) { a.horn = 0; sfxAt(c.pos, 'horn'); } }
   const ax = a.axis, lt = ax === 'x' ? 'z' : 'x', laneT = a.line + (ax === 'x' ? a.dir : -a.dir) * 3;
   c.pos[ax] += a.dir * c.speed * dt; c.pos[lt] += (laneT - c.pos[lt]) * Math.min(1, dt * 2);
   if ((c.pos[ax] - a.nextI) * a.dir >= 0) { const here = a.nextI; if (Math.random() < 0.4) { a.axis = lt; a.line = here; a.dir = Math.random() < 0.5 ? 1 : -1; } let nx = nextI(c.pos[a.axis], a.dir); if (nx < WB.lo || nx > WB.hi) { a.dir = -a.dir; nx = nextI(c.pos[a.axis], a.dir); } a.nextI = nx; }

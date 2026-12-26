@@ -255,6 +255,7 @@ function updateCitizens(dt) {
   citT -= dt; if (citT <= 0) { citT = 0.15; manageCitizens(); }
   for (let i = citizens.length - 1; i >= 0; i--) {
     const c = citizens[i]; if (!c || c.dead || c.taken) continue;
+    if (c.bus) { busRider(c, dt); continue; }
     const px = c.pos.x, pz = c.pos.z; citizenStep(c, dt);
     if (c.fleeT > 0 || c.downT > 0) { c.lying = c.sit = false; c.yoff = c.indoor ? 0 : c.yoff; }
     if ((!c.indoor || c.fleeT > 0) && (c.pos.x !== px || c.pos.z !== pz) && navHit(c.pos.x, c.pos.z, 0.25) && !navHit(px, pz, 0.25)) { // walls stop people: slide along them

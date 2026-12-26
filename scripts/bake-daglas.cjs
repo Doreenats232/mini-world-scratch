@@ -22,11 +22,11 @@ for(const [name,file] of Object.entries(SRC)){
  out[name]=bake(r);console.log(name,JSON.stringify(out[name]).length)}
 function bake({root,paint,wheels=[],parts}){
  root.updateMatrixWorld(true);const bb=new T.Box3(),meshes=[];
- (function walk(o){if(!o.visible)return;const m=o.material;if(o.isMesh&&!(m.isMeshBasicMaterial&&m.transparent&&!m.map)){meshes.push(o);if(!m.map||!m.transparent)bb.expandByObject(o)}o.children.forEach(walk)})(root);
+ (function walk(o){if(!o.visible)return;const m=o.material;if(o.isMesh&&!(m.isMeshBasicMaterial&&m.transparent&&!m.map)){meshes.push(o);}o.children.forEach(walk)})(root);
  const pivots={...parts};wheels.forEach((w,i)=>pivots['w'+i]=w.s);
  const pos={};for(const k in pivots)pos[k]=pivots[k].getWorldPosition(new T.Vector3());
  const G={},V=new T.Vector3(),N=new T.Vector3();
- for(const me of meshes){let key='body';for(let p=me;p;p=p.parent){const k=Object.keys(pivots).find(k=>pivots[k]===p);if(k){key=k;break}}
+ const finite=new Set();for(const me of meshes){let key='body';for(let p=me;p;p=p.parent){const k=Object.keys(pivots).find(k=>pivots[k]===p);if(k){key=k;break}}
   const m=me.material,g=me.geometry,P=g.attributes.position,nm=new T.Matrix3().getNormalMatrix(me.matrixWorld),o=pos[key]||new T.Vector3();
   let kind=m===paint?'paint':m.map&&m.map.image&&m.map.image.ops?'d'+dec(m.map.image):m.transparent?'glass':'solid';
   const part=G[key]=G[key]||{},b=part[kind]=part[kind]||{p:[],n:[],c:[],u:[],i:[]},base=b.p.length/3,c=m.color;
@@ -34,7 +34,7 @@ function bake({root,paint,wheels=[],parts}){
   for(let i=0;i<P.count;i++){V.fromBufferAttribute(P,i).applyMatrix4(me.matrixWorld).sub(o);b.p.push(V.x,V.y,V.z);N.fromBufferAttribute(g.attributes.normal,i).applyMatrix3(nm).normalize();b.n.push(N.x,N.y,N.z);
    const vc=g.attributes.color;b.c.push(vc?vc.getX(i):c.r,vc?vc.getY(i):c.g,vc?vc.getZ(i):c.b);if(kind[0]=='d')b.u.push(g.attributes.uv.getX(i),g.attributes.uv.getY(i))}
   const I=g.index?g.index.array:[...Array(P.count).keys()],flip=me.matrixWorld.determinant()<0;
-  for(let i=0;i<I.length;i+=3)b.i.push(base+I[i],base+I[i+(flip?2:1)],base+I[i+(flip?1:2)])}
+  for(let i=0;i<I.length;i+=3){const ok=[I[i],I[i+1],I[i+2]].every(j=>{V.fromBufferAttribute(P,j).applyMatrix4(me.matrixWorld);if(!isFinite(V.x+V.y+V.z))return false;if(!(m.map&&m.transparent))bb.expandByPoint(V);return true});if(ok)b.i.push(base+I[i],base+I[i+(flip?2:1)],base+I[i+(flip?1:2)])}}
  const enc=(A,x)=>Buffer.from(new A(x).buffer).toString('base64');
  for(const k in G)for(const t in G[k]){const b=G[k][t];G[k][t]={p:enc(Int16Array,b.p.map(v=>Math.round(v*1000))),n:enc(Int8Array,b.n.map(v=>Math.round(v*127))),c:enc(Uint8Array,b.c.map(v=>Math.round(v*255))),u:b.u.length?enc(Float32Array,b.u):'',i:enc(Uint32Array,b.i)}}
  const w0=wheels[0]&&new T.Box3().setFromObject(wheels[0].s);

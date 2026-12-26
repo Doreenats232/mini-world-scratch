@@ -17,3 +17,4 @@
 - NIGHTJAR FIGHTS: `18q2-fight-moves.js` (arena combos, knee, flips, ice/fire/bolas/hook, gang blocks, dodges and attacks him).
 - SIRENS/TYRES: `18bb-sirens-tyres.js`.
 - BED ANIMATION: `18hr3-bed-anim.js` (sit, swing legs in, lie back, duvet pulls up).
+- BUS: `18bc-bus-riders.js` (townspeople board, sit and get off buses and matatus).
