@@ -23,6 +23,7 @@ function manageTraffic() {
   if (n < want) spawnTrafficCar();
 }
 function trafficStep(c, dt) {
+  if (c.flats > 0 && !c.dead) return limpStep(c, dt);
   const a = c.ai, fx = a.axis === 'x' ? a.dir : 0, fz = a.axis === 'z' ? a.dir : 0; let block = false;
   const chk = (p, r) => { const dx = p.x - c.pos.x, dz = p.z - c.pos.z, al = dx * fx + dz * fz, lat = Math.abs(dx * fz - dz * fx); if (al > 0.5 && al < 8 && lat < r) block = true; };
   chk(P.pos, 2.2); for (const o of cars) if (o !== c) chk(o.pos, 2.4); for (const q of citizens) if (!q.hidden && !q.dead) chk(q.pos, 1.8); for (const n of npcs) chk(n.pos, 1.8);
