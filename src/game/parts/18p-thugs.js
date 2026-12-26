@@ -24,6 +24,7 @@ function spawnThug(x, z, kind = THUG_KINDS[THUGS.n++ % 5]) {
 }
 function thugVictim(e) { let best = null, d = 16; for (const c of citizens) { const p = c.pos || (c.g && c.g.position) || (c.mesh && c.mesh.position); if (!p || Math.abs(p.y - e.pos.y) > 2) continue; const q = dist2(p, e.pos); if (q < d) { d = q; best = p; } } return best; }
 function thugStep(e, dt) {   // called from enemyStep for thugs only
+  if (thugFightStep(e, dt)) return;
   if (e.tied) return;
   const you = inCar ? null : P.pos, dp = you ? dist2(you, e.pos) : 1e9, ninja = e.thug === 'ninja', gun = e.thug === 'gunner';
   if (e.hp < (gun ? 60 : 90)) e.angry = 12; e.angry = Math.max(0, e.angry - dt); e.cd -= dt; e.swing = Math.max(0, e.swing - dt);

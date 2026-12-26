@@ -30,18 +30,14 @@ function njHunt(dt, J, mode) {   // returns true while Nightjar is busy with a t
   if (j.s === 'chase') {
     NJ.yaw = Math.atan2(dx, dz); const ox = p.x, oz = p.z; phys(n, dx / d * 7, dz / d * 7, dt);
     if (Math.hypot(p.x - ox, p.z - oz) < 7 * dt * 0.3) { j.stuck += dt; if (n.ground) n.vel.y = 11; }
-    njPose(J, run(), 0, dt); if (d < 1.9) { j.s = 'fight'; j.t = 0; } else if (j.stuck > 3 || d > 90) { e.skip = NJ.t + 25; ARR.job = null; }
+    njGadget(j, e, d); njPose(J, run(), 0, dt); if (d < 1.9) { j.s = 'fight'; j.t = 0; } else if (j.stuck > 3 || d > 90) { e.skip = NJ.t + 25; ARR.job = null; }
     return true;
   }
   if (j.s === 'fight') {
-    NJ.yaw = Math.atan2(dx, dz); e.angry = 0; e.cd = Math.max(e.cd, 0.3); phys(n, d > 1.5 ? dx / d * 3 : 0, d > 1.5 ? dz / d * 3 : 0, dt);
-    const beat = j.t / 0.55, k = Math.floor(beat) % 3, w = Math.sin((beat % 1) * Math.PI);
-    const T = { spine: [0.15, k === 0 ? -0.5 * w : k === 1 ? 0.5 * w : 0, 0], shL: [-0.75 - (k === 0 ? 1.2 * w : 0), 0, -0.1], shR: [-0.75 - (k === 1 ? 1.2 * w : 0), 0, 0.1], elL: [-1.9 + (k === 0 ? 1.9 * w : 0), 0, 0], elR: [-1.9 + (k === 1 ? 1.9 * w : 0), 0, 0], hpR: [k === 2 ? -1.6 * w : 0.05, 0, 0], hpL: [-0.2, 0, 0], knL: [0.3, 0, 0], knR: [k === 2 ? 0 : 0.2, 0, 0] };
-    njPose(J, T, 0, dt, 1.68);
-    e.mesh.rotation.x = -0.5 * (beat % 1 > 0.5 ? w : 0);
-    if (Math.floor(beat + 0.5) > j.hits) { j.hits++; sfxAt(e.pos, 'hit'); move(e, 'x', dx / d * 0.25); move(e, 'z', dz / d * 0.25); if (j.hits % 2 === 0) njHurt(e.thug === 'gunner' ? 12 : 5); }
+    if (d > 6) { j.s = 'chase'; j.t = 0; return true; }
+    njFight(dt, J, j, e, dx, dz, d);
     if (ARR.job !== j) return true;
-    if (j.hits >= 6) { arrBind(e, Math.random() < 0.5 ? 'cage' : 'bolas'); j.s = 'carry'; j.spot = arrSpot(p); }
+    if (j.hits >= 9) { e.react = null; e.down = 0; e.stun = 0; if (e.ice) { e.mesh.remove(e.ice); e.ice = null; } e.mesh.rotation.z = 0; arrBind(e, Math.random() < 0.5 ? 'cage' : 'bolas'); j.s = 'carry'; j.spot = arrSpot(p); }
     return true;
   }
   // carry: swing to the police station, rising over any roof in the way
