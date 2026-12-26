@@ -1559,7 +1559,7 @@ function updateEnter(dt) {
 function updatePlayerModel(dt) {
   if (!SOLDIER) return;
   if (!pmod) { pmod = makeSoldier(null, 1.0); pmod.last = P.pos.clone(); pmod.face = 0; scene.add(pmod.root); }
-  if (SLEEP.on) { pmod.root.visible = true; pmod.root.rotation.order = 'YXZ'; pmod.root.rotation.y = SLEEP.rot; pmod.root.rotation.x = -Math.min(1, SLEEP.t) * 1.55; pmod.root.position.set(P.pos.x, Math.min(1, SLEEP.t) * 0.78, P.pos.z); soldAnim(pmod, 'Idle'); pmod.mixer.update(dt); armGun(pmod, _gv2.set(0, 0, 1), 0, false, null); return; }
+  if (SLEEP.on) { pmod.root.visible = true; soldAnim(pmod, 'Idle'); pmod.mixer.update(dt); bedPosePlayer(pmod); armGun(pmod, _gv2.set(0, 0, 1), 0, false, null); return; }
   const cs = carSeatState();
   const show = (tpv && !inCar && !shopOpen && !A51.fly && !(typeof SOFA !== 'undefined' && SOFA.on)) || !!(cs && cs.visible); pmod.root.visible = show;
   if (!show) { pmod.last.copy(P.pos); if (!cs || !cs.attached) carDetachPmod(); return; }
@@ -3898,6 +3898,7 @@ function updateCitizens(dt) {
     let dr = c.yaw - c.vyaw; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); c.vyaw += dr * Math.min(1, dt * 8);
     c.lieA = (c.lieA || 0) + (((c.downT || 0) > 0 || c.lying ? 1 : 0) - (c.lieA || 0)) * Math.min(1, dt * 10); c.g.rotation.order = 'YXZ';
     c.g.position.set(c.pos.x, (c.sit ? -0.3 : 0) + (c.yoff || 0) + (c.bounce || 0) + c.lieA * 0.25, c.pos.z); c.g.rotation.y = c.vyaw; c.g.rotation.x = -c.lieA * 1.5;
+    if (SLEEP.on && SLEEP.wife === c && c.lL) bedPoseNPC(c);
     if (c.bike) { c.bike.position.set(c.pos.x, 0, c.pos.z); c.bike.rotation.y = c.vyaw; c.bike.visible = !c.hidden; }
     if (c.dog && !c.hidden) { const fx = Math.sin(c.vyaw), fz = Math.cos(c.vyaw); c.dog.position.x += (c.pos.x - fx * 1.4 + fz * 0.6 - c.dog.position.x) * Math.min(1, dt * 4); c.dog.position.z += (c.pos.z - fz * 1.4 - fx * 0.6 - c.dog.position.z) * Math.min(1, dt * 4); c.dog.rotation.y = c.vyaw; }
   }
@@ -5872,11 +5873,11 @@ function sleepStart(u) {
 function sleepTick(dt) {
   SLEEP.t += dt; const t = SLEEP.t; if (SLEEP.wife) SLEEP.wife.fleeT = SLEEP.wife.downT = 0;
   const at = bedSpot(-0.42, 0.8); P.pos.set(at.x, 0, at.z);
-  const eye = bedSpot(0, 2.1), head = bedSpot(0, -0.4); cam.position.set(eye.x, 2.5, eye.z); cam.lookAt(head.x, 0.6, head.z);
-  SLEEP.el.style.opacity = String(Math.max(0, Math.min(1, t < 6.5 ? (t - 3.5) / 1 : 7.5 - t)));
+  const eye = bedSpot(-1.9, 1.9), head = bedSpot(0, -0.1); cam.position.set(eye.x, 2.4, eye.z); cam.lookAt(head.x, 0.6, head.z);
+  SLEEP.el.style.opacity = String(Math.max(0, Math.min(1, t < 7 ? (t - 5.4) / 1 : 8.2 - t)));
   SLEEP.el.textContent = SLEEP.wife ? '💕 Zzz…' : '😴 Zzz…';
-  if (t > 5 && !SLEEP.slept) { SLEEP.slept = true; sleepRest(); }
-  if (t > 7.5) sleepEnd();
+  if (t > 6.6 && !SLEEP.slept) { SLEEP.slept = true; sleepRest(); }
+  if (t > 8.2) sleepEnd();
 }
 function sleepRest() {
   const mine = SLEEP.u.owner && SLEEP.u.owner.purpose === 'myhome';
@@ -5888,6 +5889,54 @@ function sleepEnd() {
   if (pmod) { pmod.root.rotation.x = 0; pmod.last.copy(P.pos); }
   msg('☀️ Good morning! You slept well', 2500);
 }
+
+// ---------- getting into bed: sit on the edge, swing the legs in, lie back, pull the duvet up ----------
+const BED_KEYS = [ // time, side from the bed's middle, hip height, along, turned toward the bed (0 facing out, 1 lying), lean back, thigh, knee
+  [0, 1.3, 1.0, 0, 0, 0, 0, 0], [0.7, 1.15, 1.0, 0, 0, 0, 0, 0], [1.7, 0.95, 0.56, 0, 0, -0.1, -1.55, 1.5], [2.2, 0.95, 0.56, 0, 0, 0.1, -1.55, 1.5],
+  [2.9, 0.7, 0.62, 0, 0.55, 0.7, -1.75, 1.0], [3.7, 0.42, 0.58, 0, 1, 1.57, -1.57, 0]];
+function bedPose(t, sx) {        // sx: -1 the player's side of the bed, 1 the partner's
+  let i = 1; while (i < BED_KEYS.length - 1 && t > BED_KEYS[i][0]) i++;
+  const a = BED_KEYS[i - 1], b = BED_KEYS[i]; let u = Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))); u = u * u * (3 - 2 * u);
+  const v = a.map((n, k) => n + (b[k] - n) * u), at = bedSpot(sx * v[1], v[3]);
+  return { x: at.x, y: v[2], z: at.z, yaw: SLEEP.rot + sx * (Math.PI / 2) * (1 - v[4]), tilt: v[5], thigh: v[6], knee: v[7] };
+}
+// put a figure's hips at the pose's point; returns nothing, the caller bends the legs
+function bedRoot(root, P0, hipH) {
+  root.rotation.order = 'YXZ'; root.rotation.set(-P0.tilt, P0.yaw, 0);
+  const off = new V3(0, hipH, 0).applyQuaternion(root.quaternion); root.position.set(P0.x - off.x, P0.y - off.y, P0.z - off.z);
+}
+function bedPoseNPC(c) {
+  const p = bedPose(SLEEP.t, 1), s = c.g.scale.y || 1; bedRoot(c.g, p, c.lL.position.y * s);
+  for (const leg of [c.lL, c.lR]) { leg.rotation.set(p.thigh + p.tilt, 0, 0); const k = leg.children.find(o => o.isGroup); if (k) k.rotation.x = p.knee; }
+  for (const arm of [c.aL, c.aR]) { arm.rotation.set(SLEEP.t > 3.7 && SLEEP.t < 4.8 ? -1.3 * Math.sin((SLEEP.t - 3.7) / 1.1 * Math.PI) : 0, 0, 0); const k = arm.children.find(o => o.isGroup); if (k) k.rotation.x = 0; }
+}
+const _bq = new THREE.Quaternion(), _bq2 = new THREE.Quaternion(), _bx = new V3();
+function bedBend(bone, root, angle) {      // turn a skeleton bone about the body's left-right axis
+  if (!bone) return; bone.parent.updateWorldMatrix(true, false); bone.parent.getWorldQuaternion(_bq); _bx.set(1, 0, 0).applyQuaternion(root.quaternion);
+  _bq2.setFromAxisAngle(_bx, angle); bone.quaternion.premultiply(_bq).premultiply(_bq2).premultiply(_bq.invert());
+}
+function bedPosePlayer(pm) {
+  const r = pm.root, g = n => r.getObjectByName('mixamorig' + n) || r.getObjectByName('mixamorig:' + n);
+  if (pm.hipH === undefined) { r.updateMatrixWorld(true); const h = g('Hips'); pm.hipH = h ? h.getWorldPosition(new V3()).y - r.position.y : 1; if (!(pm.hipH > 0.5 && pm.hipH < 1.6)) pm.hipH = 1; }
+  const p = bedPose(SLEEP.t, -1); bedRoot(r, p, pm.hipH); r.updateMatrixWorld(true);
+  for (const side of ['Left', 'Right']) { bedBend(g(side + 'UpLeg'), r, p.thigh + p.tilt); const k = g(side + 'Leg'); if (k) { k.parent.updateWorldMatrix(true, false); bedBend(k, r, p.knee); } }
+}
+// the duvet drapes over whoever is in the bed
+let duvetM = null;
+function bedDuvet() {
+  if (!SLEEP.on) { if (duvetM) duvetM.visible = false; return; }
+  if (!duvetM) { duvetM = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 30, 24), new THREE.MeshLambertMaterial({ color: 0x8a9bb8, side: THREE.DoubleSide })); duvetM.frustumCulled = false; scene.add(duvetM); }
+  const k = Math.max(0, Math.min(1, (SLEEP.t - 3.6) / 1.1)); duvetM.visible = k > 0; if (!k) return;
+  const P0 = duvetM.geometry.attributes.position;
+  for (let j = 0, n = 0; j <= 24; j++) for (let i = 0; i <= 30; i++, n++) {
+    const x = (i / 30 - 0.5) * 1.9, along = 0.98 - j / 24 * 1.45 * k;                     // unrolls from the foot up to the chest
+    const bump = s => Math.exp(-Math.pow((x - s) / 0.22, 4)), body = Math.max(bump(-0.42), SLEEP.wife ? bump(0.42) : 0);
+    const at = bedSpot(x, along); P0.setXYZ(n, at.x, 0.5 + body * 0.3 - Math.max(0, Math.abs(x) - 0.88) * 2.5 + Math.sin(x * 11 + along * 6) * 0.012, at.z);
+  }
+  P0.needsUpdate = true; duvetM.geometry.computeVertexNormals();
+}
+const _bedTraffic = updateTraffic;
+updateTraffic = function (dt) { _bedTraffic(dt); bedDuvet(); };
 
 // ---------- Player bank heists: every bank has a vault at the back. Buy/use a thermal drill (25 s, alarm + 3 stars), grab cash stacks and gold, dodge armed guards and dye packs, escape the police ----------
 const BK = { v: new Map(), drill: null, hasDrill: false, hud: null, t: 0 };

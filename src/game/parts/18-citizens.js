@@ -262,6 +262,7 @@ function updateCitizens(dt) {
     let dr = c.yaw - c.vyaw; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); c.vyaw += dr * Math.min(1, dt * 8);
     c.lieA = (c.lieA || 0) + (((c.downT || 0) > 0 || c.lying ? 1 : 0) - (c.lieA || 0)) * Math.min(1, dt * 10); c.g.rotation.order = 'YXZ';
     c.g.position.set(c.pos.x, (c.sit ? -0.3 : 0) + (c.yoff || 0) + (c.bounce || 0) + c.lieA * 0.25, c.pos.z); c.g.rotation.y = c.vyaw; c.g.rotation.x = -c.lieA * 1.5;
+    if (SLEEP.on && SLEEP.wife === c && c.lL) bedPoseNPC(c);
     if (c.bike) { c.bike.position.set(c.pos.x, 0, c.pos.z); c.bike.rotation.y = c.vyaw; c.bike.visible = !c.hidden; }
     if (c.dog && !c.hidden) { const fx = Math.sin(c.vyaw), fz = Math.cos(c.vyaw); c.dog.position.x += (c.pos.x - fx * 1.4 + fz * 0.6 - c.dog.position.x) * Math.min(1, dt * 4); c.dog.position.z += (c.pos.z - fz * 1.4 - fx * 0.6 - c.dog.position.z) * Math.min(1, dt * 4); c.dog.rotation.y = c.vyaw; }
   }

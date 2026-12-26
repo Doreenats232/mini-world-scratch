@@ -17,11 +17,11 @@ function sleepStart(u) {
 function sleepTick(dt) {
   SLEEP.t += dt; const t = SLEEP.t; if (SLEEP.wife) SLEEP.wife.fleeT = SLEEP.wife.downT = 0;
   const at = bedSpot(-0.42, 0.8); P.pos.set(at.x, 0, at.z);
-  const eye = bedSpot(0, 2.1), head = bedSpot(0, -0.4); cam.position.set(eye.x, 2.5, eye.z); cam.lookAt(head.x, 0.6, head.z);
-  SLEEP.el.style.opacity = String(Math.max(0, Math.min(1, t < 6.5 ? (t - 3.5) / 1 : 7.5 - t)));
+  const eye = bedSpot(-1.9, 1.9), head = bedSpot(0, -0.1); cam.position.set(eye.x, 2.4, eye.z); cam.lookAt(head.x, 0.6, head.z);
+  SLEEP.el.style.opacity = String(Math.max(0, Math.min(1, t < 7 ? (t - 5.4) / 1 : 8.2 - t)));
   SLEEP.el.textContent = SLEEP.wife ? '💕 Zzz…' : '😴 Zzz…';
-  if (t > 5 && !SLEEP.slept) { SLEEP.slept = true; sleepRest(); }
-  if (t > 7.5) sleepEnd();
+  if (t > 6.6 && !SLEEP.slept) { SLEEP.slept = true; sleepRest(); }
+  if (t > 8.2) sleepEnd();
 }
 function sleepRest() {
   const mine = SLEEP.u.owner && SLEEP.u.owner.purpose === 'myhome';

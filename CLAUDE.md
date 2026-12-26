@@ -16,3 +16,4 @@
 - CAR DAMAGE: `07b2-car-hits.js` (arena style: dents, holes, glass, lamps, slow flats, boot cargo). Cars burn 15 s and burn out; they no longer explode.
 - NIGHTJAR FIGHTS: `18q2-fight-moves.js` (arena combos, knee, flips, ice/fire/bolas/hook, gang blocks, dodges and attacks him).
 - SIRENS/TYRES: `18bb-sirens-tyres.js`.
+- BED ANIMATION: `18hr3-bed-anim.js` (sit, swing legs in, lie back, duvet pulls up).
