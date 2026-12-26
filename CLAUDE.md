@@ -13,3 +13,4 @@
 
 - DAGLAS MODELS: `06d2-daglas.js` draws the cars, boda and bed from `assets/daglas.json`, baked from his preview pages by `scripts/bake-daglas.cjs`. Tractor, sofa and dining set are the old ones.
 - FARMS: `18zv-farms.js`, two farms just outside the city edge; the tractor works the field and drives to a market only to haul goods.
+- CAR DAMAGE: `07b2-car-hits.js` (arena style: dents, holes, glass, lamps, slow flats, boot cargo). Cars burn 15 s and burn out; they no longer explode.

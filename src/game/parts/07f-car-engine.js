@@ -75,7 +75,7 @@ function lidTarget(c, which) {
   if (c.dead) return 0; const F = carFeat(c); if (!F[which]) return 0;
   const s = c.lidS && c.lidS[which]; if (s && s.o) return 1;
   if (c.engDead && which === 'bonnet') return 0.9;
-  return which === 'bonnet' ? (c.hp < 45 ? 0.9 : 0) : (c.hp < 25 ? 0.9 : 0);
+  return which === 'bonnet' && (c.burn > 0 || c.dead) ? 0.9 : 0;
 }
 const lidOpen = (c, which) => !!(c.lidS && c.lidS[which] && c.lidS[which].o) || (carFeat(c)[which] && carFeat(c).flat && which === 'boot');
 function lidSet(c, which, open) { c.lidS = c.lidS || { bonnet: { o: 0, a: 0 }, boot: { o: 0, a: 0 } }; c.lidS[which].o = open ? 1 : 0; lidInfo(c, which); sfx(open ? 'dooropen' : 'door'); }

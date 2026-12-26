@@ -60,6 +60,7 @@ function carPhys(c, dt, thr, steer) {
     const bxk = blk(nx, c.pos.z), bzk = blk(c.pos.x, nz); impact = Math.hypot(c.vx, c.vz);
     if (!bxk) { nz = c.pos.z; c.vz *= -0.3; c.vx *= 0.85; } else if (!bzk) { nx = c.pos.x; c.vx *= -0.3; c.vz *= 0.85; } else { nx = c.pos.x; nz = c.pos.z; c.vx *= -0.3; c.vz *= -0.3; }
     c.yawV += (Math.random() - 0.5) * Math.min(2.5, impact * 0.12);
+    if (impact > 5) { const fwd = new V3(Math.sin(c.h), 0, Math.cos(c.h)).multiplyScalar((c.speed || 0) < 0 ? -1 : 1), at = c.pos.clone().addScaledVector(fwd, (CAR_TYPES[c.type] || CAR_TYPES.sedan).L / 2); at.y = 0.75; carDent(c, at, fwd.clone().negate(), Math.min(0.45, impact * 0.022), 1.0); c.hurtLook = true; }
     if (impact > 8) { damageCar(c, impact * 1.4); if (rammed) damageCar(rammed, impact * 2.2, true); }
     if (impact > 12) crime(1, 'reckless driving', 'crash', 1);
     if (impact > 4) sfx('crash');

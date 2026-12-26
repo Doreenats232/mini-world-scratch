@@ -1747,8 +1747,8 @@ function initCarDamage(c) {
   });
 }
 function popTire(c, w, byPlayer) {
-  if (!c || c.dead || c.bike || w.flat) return; w.flat = true; c.flats++; c.pull += (w.front ? 1 : 0.5) * (Math.random() < 0.5 ? -1 : 1);
-  w.pivot.scale.set(1, 0.72, 0.72); w.pivot.position.y *= 0.72; const p = new V3(); w.pivot.getWorldPosition(p); spark(p, 0xbbbbbb); spark(p, 0x222222); sfxAt(c.pos, 'hit');
+  if (!c || c.dead || c.bike || w.flat) return; w.flat = true; c.flats++; c.hurtLook = true;
+  const p = new V3(); w.pivot.getWorldPosition(p); spark(p, 0xbbbbbb); spark(p, 0x222222); sfxAt(c.pos, 'hit');
   if (c.ai) c.ai.panic = 5; if (c === inCar) msg('Tire shot out!', 1200);
 }
 const debris = [];
@@ -1763,42 +1763,29 @@ function updateCarParts(c, dt) {
   c.doorA += ((c.doorT > 0 ? 1 : 0) - c.doorA) * k;
   for (const d of c.doors) if (d.pivot.parent) d.pivot.rotation.y = d.sx > 0 ? -(c.doorOv != null ? c.doorOv : 1.05 * c.doorA) : 0;
 }
-function carGlassState(c) {
-  const g = c.hp < 35 ? 2 : c.hp < 65 ? 1 : 0;
-  if (g === c.gs) return; c.gs = g;
-  for (const m of c.glass) { m.visible = g < 2; if (g === 1) { m.material.color.set(0xc9d6de); m.material.opacity = 0.5; m.material.transparent = true; } }
-  if (g === 2) for (let i = 0; i < 3; i++) spark(new V3(c.pos.x, 1.2, c.pos.z), 0xbfe6ff);
-}
+function carGlassState(c) {}
 function damageCar(c, n, byPlayer) {
-  if (!c || c.dead || c.bike || n <= 0) return;
-  c.hp -= n; sfxAt(c.pos, 'hit'); carGlassState(c); if (c.cool !== undefined) c.cool = Math.max(0, c.cool - n * 0.004);
+  if (!c || c.dead || c.bike || n <= 0 || c.burn > 0) return;
+  c.hp -= n * 0.4; c.hurtLook = true; sfxAt(c.pos, 'hit'); if (c.cool !== undefined) c.cool = Math.max(0, c.cool - n * 0.0015);
   if (c.ai) { c.ai.panic = 4; }
-  if (c === inCar && c.hp < 40 && !c.warned) { c.warned = true; msg('Car is on fire! Get out (E)!', 2500); }
-  if (c.hp <= 0) explodeCar(c, byPlayer);
+  if (c === inCar && c.hp < 30 && !c.warned) { c.warned = true; msg('Engine badly damaged', 2000); }
+  if (c.hp <= 0) { c.hp = 0; c.burn = 15; c.ai = null; c.engDead = true; c.byPlayer = byPlayer; if (c === inCar) msg('Engine on fire! Get out (E)!', 3000); }
 }
-function explodeCar(c, byPlayer) {
-  if (c.dead) return; c.dead = true; c.ai = null; c.speed = 0; c.hp = 0; carGlassState(c);
-  const p = new V3(c.pos.x, 1, c.pos.z);
-  for (const col of [0xff7a1a, 0xffd23a, 0xff4d00, 0x555555, 0xffe9a0, 0x333333, 0xff7a1a, 0xffd23a]) spark(p, col);
-  for (let i = 0; i < 12; i++) puff(p, i % 3 ? 0xff8a1f : 0x222222, 2 + Math.random() * 3, 0.9 + Math.random() * 0.6, 1.2 + Math.random() * 1.2, 0.85);
-  boom(p, 1);   sfx('crash'); sfxAt(c.pos, 'edie'); scare(c.pos, 45);
-  for (const e of [...enemies, ...cops]) if (!e.dead && dist2(e.pos, c.pos) < 8) damageEnemy(e, 90);
-  for (const q of citizens) if (!q.hidden && !q.dead && dist2(q.pos, c.pos) < 6) { q.downT = 2; q.kv = new V3(q.pos.x - c.pos.x, 0, q.pos.z - c.pos.z).setLength(7); }
-  for (const o of cars) if (o !== c && !o.dead && dist2(o.pos, c.pos) < 7) damageCar(o, 40, byPlayer);
-  if (inCar === c) { inCar = null; stopEngine(); P.pos.set(c.pos.x + Math.cos(c.h) * 3, 0, c.pos.z - Math.sin(c.h) * 3); P.vel.set(0, 0, 0); hurt(45, true); }
-  else if (dist2(P.pos, c.pos) < 7) hurt(30, true);
-  if (byPlayer) crime(1, 'blew up a car', 'boom', 2);
-  for (const m of c.paint) { if (m.userData.sharedMat && typeof GLB !== 'undefined' && GLB.mats.vehWreck) m.material = GLB.mats.vehWreck; else m.material.color.set(0x1b1b1b); }
-  throwPart(c.hood, new V3(0, 9, 0).add(new V3(Math.random() - 0.5, 0, Math.random() - 0.5).multiplyScalar(5))); c.hood = null; if (c.doors.length) { throwPart(c.doors[0].pivot); throwPart(c.doors[1].pivot); } c.doors = [];
-  c.body.rotation.z = (Math.random() < 0.5 ? -1 : 1) * 0.1; c.body.rotation.x = -0.06; c.body.position.y = -0.05;
+function burnOut(c) {
+  if (c.dead) return; c.dead = true; c.ai = null; c.speed = 0; c.hp = 0;
+  if (inCar === c) { inCar = null; stopEngine(); P.pos.set(c.pos.x + Math.cos(c.h) * 3, 0, c.pos.z - Math.sin(c.h) * 3); P.vel.set(0, 0, 0); hurt(20, true); }
+  if (c.byPlayer) crime(1, 'burnt out a car', 'boom', 2);
+  for (const m of c.paint) { if (m.userData.sharedMat && typeof GLB !== 'undefined' && GLB.mats.vehWreck) m.material = GLB.mats.vehWreck; else { m.material = m.material.clone(); m.material.vertexColors = false; m.material.color.set(0x1b1b1b); m.material.needsUpdate = true; m.userData.sharedMat = false; } }
 }
+function explodeCar(c, byPlayer) { damageCar(c, 1e6, byPlayer); }
 function updateCarFx(dt) {
   for (let i = debris.length - 1; i >= 0; i--) {
     const d = debris[i]; d.t -= dt; d.v.y -= 22 * dt; d.p.position.addScaledVector(d.v, dt); d.p.rotation.x += d.w.x * dt; d.p.rotation.y += d.w.y * dt;
     if (d.p.position.y < 0.15) { d.p.position.y = 0.15; d.v.set(d.v.x * 0.4, Math.abs(d.v.y) > 3 ? -d.v.y * 0.3 : 0, d.v.z * 0.4); d.w.multiplyScalar(0.6); }
     if (d.t <= 0) { scene.remove(d.p); d.p.traverse(o => { if (o.isMesh && o.geometry && !o.userData.sharedGeo) { o.geometry.dispose(); } }); debris.splice(i, 1); }
   }
-  for (const c of cars) if (!c.bike) updateCarParts(c, dt);
+  for (const c of cars) if (!c.bike) { updateCarParts(c, dt); carHitsTick(c, dt); }
+  lugPanel();
   for (let i = smokes.length - 1; i >= 0; i--) {
     const s = smokes[i]; s.t -= dt; s.m.position.addScaledVector(s.v, dt); s.m.scale.setScalar(s.s * (1 + (1 - s.t / s.l) * 1.6)); s.m.material.opacity = Math.max(0, s.op * s.t / s.l);
     if (s.t <= 0) { scene.remove(s.m); s.m.material.dispose(); smokes.splice(i, 1); }
@@ -1806,13 +1793,101 @@ function updateCarFx(dt) {
   for (const c of cars.slice()) {
     if (c.bike) continue;
     if (c.dead) { c.wreckT += dt; if (c.wreckT > 60 && c !== inCar && dist2(c.pos, P.pos) > 30) { removeCar(c); continue; } }
-    else if (c.hp < 20) { c.hp -= 3 * dt; if (c.hp <= 0) { explodeCar(c, false); continue; } }
-    const lim = c.dead ? (c.wreckT < 25 ? 1 : 0) : c.hp < 55 ? 1 : 0; if (!lim || dist2(c.pos, P.pos) > 70) continue;
+    
+    const lim = c.dead ? (c.wreckT < 25 ? 1 : 0) : c.hp < 55 || c.burn > 0 ? 1 : 0; if (!lim || dist2(c.pos, P.pos) > 70) continue;
     c.fxT -= dt; if (c.fxT > 0) continue; c.fxT = c.dead ? 0.22 : c.hp < 28 ? 0.09 : 0.16;
     const p = new V3(c.pos.x + Math.sin(c.h) * 1.5, 1.0, c.pos.z + Math.cos(c.h) * 1.5);
     puff(p, c.dead ? 0x161616 : c.hp < 28 ? 0x2a2a2a : 0x9a9a9a, 1.6 + Math.random(), 1.0 + Math.random() * 0.5, 0.5);
-    if (c.dead ? c.wreckT < 12 : c.hp < 28) puff(p, Math.random() < 0.5 ? 0xff7a1a : 0xffc23a, 1.8, 0.4, 0.45, 0.9);
+    if (c.dead ? c.wreckT < 6 : c.burn > 0) puff(p, Math.random() < 0.5 ? 0xff7a1a : 0xffc23a, 1.8, 0.4, 0.45, 0.9);
   }
+}
+
+// ---------- arena-style car damage: dents, bullet holes, cracking then shattering glass, broken lamps, slow flats, engine fire, boot cargo ----------
+function ownGeo(m) { if (!m.userData.orig) { m.userData.orig = m.geometry; m.userData.origShared = m.userData.sharedGeo; m.geometry = m.geometry.clone(); m.userData.sharedGeo = false; } return m.geometry; }
+// push the metal in around a world point, along a world direction
+function carDent(c, point, dir, depth, radius) {
+  c.mesh.updateMatrixWorld(true);
+  const v = new V3(), meshes = []; c.body.traverse(m => { if (m.isMesh && m.geometry.attributes.position && m.userData.role !== 'glass' && !m.userData.mark && m.material !== CARBEAM && m.material !== CARSHADOW) meshes.push(m); });
+  for (const m of meshes) {
+    if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+    const bs = m.geometry.boundingSphere.clone().applyMatrix4(m.matrixWorld); if (bs.center.distanceTo(point) > bs.radius + radius) continue;
+    const P0 = m.geometry.attributes.position, inv = m.matrixWorld.clone().invert(), lp = point.clone().applyMatrix4(inv), s = m.getWorldScale(new V3()).x || 1, r = radius / s, ld = dir.clone().transformDirection(inv).multiplyScalar(depth / s);
+    let geo = null;
+    for (let i = 0; i < P0.count; i++) { v.fromBufferAttribute(P0, i); const d = v.distanceTo(lp); if (d >= r) continue; if (!geo) geo = ownGeo(m); v.addScaledVector(ld, 1 - d / r); geo.attributes.position.setXYZ(i, v.x, v.y, v.z);
+      const col = geo.attributes.color; if (col && col.getX(i) > 0.75 && col.getY(i) > 0.65 && d < r * 0.8) col.setXYZ(i, 0.03, 0.03, 0.03), col.needsUpdate = true; }   // smashed lamp
+    if (geo) { geo.attributes.position.needsUpdate = true; geo.computeBoundingSphere(); }
+  }
+}
+const _holeGeo = new THREE.CircleGeometry(0.045, 10), _holeMat = new THREE.MeshBasicMaterial({ color: 0x050505, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 });
+const _crackMat = new THREE.LineBasicMaterial({ color: 0xffffff });
+function carMark(c, obj, point, dir) {
+  c.body.updateMatrixWorld(true); obj.position.copy(point).addScaledVector(dir, -0.015); obj.lookAt(point.clone().sub(dir)); obj.userData.mark = true; obj.userData.sharedGeo = true;
+  scene.add(obj); c.body.attach(obj); (c.marks = c.marks || []).push(obj); if (c.marks.length > 30) c.marks.shift().removeFromParent();
+}
+// one bullet: a hole or a crack exactly where it landed
+function carShot(c, hit, dir) {
+  if (!c || c.bike || !hit) return;
+  const m = hit.object, point = hit.point;
+  if (m && m.userData.role === 'glass') {
+    const pts = []; for (let i = 0; i < 9; i++) { const a = i * 0.7 + Math.random() * 0.3, r = 0.12 + Math.random() * 0.2; pts.push(new V3(0, 0, 0), new V3(Math.cos(a) * r, Math.sin(a) * r, 0)); }
+    carMark(c, new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), _crackMat), point, dir);
+    (c.glassHits = c.glassHits || []).push(point.clone().sub(c.pos));
+    if (c.glassHits.filter(q => q.distanceTo(point.clone().sub(c.pos)) < 0.9).length >= 3) shatterGlass(c, point);
+    return;
+  }
+  carMark(c, new THREE.Mesh(_holeGeo, _holeMat), point, dir); carDent(c, point, dir, 0.05, 0.22);
+}
+function shatterGlass(c, point) {
+  c.mesh.updateMatrixWorld(true);
+  for (const m of c.glass) {
+    if (!m.geometry.index) continue;
+    const inv = m.matrixWorld.clone().invert(), lp = point.clone().applyMatrix4(inv), r = 0.75 / (m.getWorldScale(new V3()).x || 1), P0 = m.geometry.attributes.position, tri = new THREE.Triangle(), q = new V3();
+    let geo = null; const I = m.geometry.index.array;
+    for (let i = 0; i < I.length; i += 3) { tri.a.fromBufferAttribute(P0, I[i]); tri.b.fromBufferAttribute(P0, I[i + 1]); tri.c.fromBufferAttribute(P0, I[i + 2]); if (tri.closestPointToPoint(lp, q).distanceTo(lp) > r) continue; if (!geo) geo = ownGeo(m); geo.index.array[i + 1] = geo.index.array[i + 2] = I[i]; }
+    if (geo) geo.index.needsUpdate = true;
+  }
+  for (const o of (c.marks || []).slice()) if (o.isLineSegments && o.getWorldPosition(new V3()).distanceTo(point) < 0.9) { o.removeFromParent(); c.marks.splice(c.marks.indexOf(o), 1); }
+  for (let i = 0; i < 4; i++) spark(point, 0xbfe6ff); sfxAt(c.pos, 'hit');
+}
+function carRepairLook(c) {
+  c.mesh.traverse(m => { if (m.userData.orig) { m.geometry.dispose(); m.geometry = m.userData.orig; m.userData.sharedGeo = m.userData.origShared; delete m.userData.orig; } });
+  for (const o of c.marks || []) o.removeFromParent(); c.marks = []; c.glassHits = []; c.hurtLook = false; c.burn = 0;
+}
+// slow air loss, sag, and a steady pull toward the shot side
+function carTyres(c, dt) {
+  let pull = 0, lean = 0;
+  for (const w of c.wheels) {
+    if (!w.flat) { w.air = 0; continue; }
+    const right = w.pivot.position.x < 0 ? 1 : -1, y0 = w.y0 !== undefined ? w.y0 : (w.y0 = w.pivot.position.y);
+    w.air = Math.min(1, (w.air || 0) + dt / 1.1); w.pivot.scale.set(1, 1 - 0.28 * w.air, 1 - 0.1 * w.air); w.pivot.position.y = y0 * (1 - 0.28 * w.air);
+    pull -= right * (w.front ? 5 : 3) * w.air; lean += right * 0.035 * w.air;
+  }
+  if (c.flats || c.sagging) { c.pull = pull; if (!c.dead) c.body.rotation.z += (lean - c.body.rotation.z) * Math.min(1, dt * 4); c.sagging = c.flats > 0; }
+}
+// luggage you can see in the boot, the cargo bed or the back of a van
+const _lugEl = document.createElement('div');
+_lugEl.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:150px;z-index:30;display:none;gap:8px';
+_lugEl.innerHTML = ['📦 Load boot', '↩ Take out'].map(t => '<button style="padding:10px 14px;border-radius:10px;border:0;background:#2d6cdf;color:#fff;font:600 14px sans-serif">' + t + '</button>').join(' ');
+document.body.appendChild(_lugEl);
+let lugCar = null;
+function carLoad(c) {
+  const list = c.lug = c.lug || []; if (list.length >= 6) return msg('The boot is full', 1200);
+  const n = list.length, L = (CAR_TYPES[c.type] || CAR_TYPES.sedan).L, open = /truck|garbage/.test(c.type);
+  const b = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.28, 0.36), new THREE.MeshLambertMaterial({ color: [0x8a5a34, 0x2f6fd0, 0xc0392b][n % 3] }));
+  b.position.set((n % 3 - 1) * 0.48, (open ? 1.2 : 0.85) + Math.floor(n / 3) * 0.29, -L * 0.36); b.userData.mark = true; c.body.add(b); list.push(b); c.lugT = 6; sfxAt(c.pos, 'hit');
+}
+function carUnload(c) { const b = c.lug && c.lug.pop(); if (b) { b.removeFromParent(); c.lugT = 6; } else msg('The boot is empty', 1200); }
+_lugEl.children[0].onclick = () => lugCar && carLoad(lugCar); _lugEl.children[1].onclick = () => lugCar && carUnload(lugCar);
+function carHitsTick(c, dt) {
+  carTyres(c, dt);
+  if (c.hurtLook && c.hp >= 99 && !c.dead) carRepairLook(c);
+  if (c.lugT > 0) { c.lugT -= dt; if (c.trunk) c.trunk.rotation.x = 0.9; }
+  if (c.burn > 0) { c.burn -= dt; c.speed *= Math.max(0, 1 - dt * 1.5); if (c.burn <= 0) burnOut(c); }
+}
+function lugPanel() {
+  lugCar = null;
+  if (!inCar && !shopOpen) lugCar = cars.find(c => !c.bike && !c.dead && Math.hypot(c.pos.x - Math.sin(c.h) * 2.6 - P.pos.x, c.pos.z - Math.cos(c.h) * 2.6 - P.pos.z) < 2.2) || null;
+  _lugEl.style.display = lugCar ? 'flex' : 'none';
 }
 
 // ---------- car physics: velocity-based grip/drift, handbrake slide, body lean, bounce, skid marks, tyre smoke ----------
@@ -1877,6 +1952,7 @@ function carPhys(c, dt, thr, steer) {
     const bxk = blk(nx, c.pos.z), bzk = blk(c.pos.x, nz); impact = Math.hypot(c.vx, c.vz);
     if (!bxk) { nz = c.pos.z; c.vz *= -0.3; c.vx *= 0.85; } else if (!bzk) { nx = c.pos.x; c.vx *= -0.3; c.vz *= 0.85; } else { nx = c.pos.x; nz = c.pos.z; c.vx *= -0.3; c.vz *= -0.3; }
     c.yawV += (Math.random() - 0.5) * Math.min(2.5, impact * 0.12);
+    if (impact > 5) { const fwd = new V3(Math.sin(c.h), 0, Math.cos(c.h)).multiplyScalar((c.speed || 0) < 0 ? -1 : 1), at = c.pos.clone().addScaledVector(fwd, (CAR_TYPES[c.type] || CAR_TYPES.sedan).L / 2); at.y = 0.75; carDent(c, at, fwd.clone().negate(), Math.min(0.45, impact * 0.022), 1.0); c.hurtLook = true; }
     if (impact > 8) { damageCar(c, impact * 1.4); if (rammed) damageCar(rammed, impact * 2.2, true); }
     if (impact > 12) crime(1, 'reckless driving', 'crash', 1);
     if (impact > 4) sfx('crash');
@@ -2216,7 +2292,7 @@ function lidTarget(c, which) {
   if (c.dead) return 0; const F = carFeat(c); if (!F[which]) return 0;
   const s = c.lidS && c.lidS[which]; if (s && s.o) return 1;
   if (c.engDead && which === 'bonnet') return 0.9;
-  return which === 'bonnet' ? (c.hp < 45 ? 0.9 : 0) : (c.hp < 25 ? 0.9 : 0);
+  return which === 'bonnet' && (c.burn > 0 || c.dead) ? 0.9 : 0;
 }
 const lidOpen = (c, which) => !!(c.lidS && c.lidS[which] && c.lidS[which].o) || (carFeat(c)[which] && carFeat(c).flat && which === 'boot');
 function lidSet(c, which, open) { c.lidS = c.lidS || { bonnet: { o: 0, a: 0 }, boot: { o: 0, a: 0 } }; c.lidS[which].o = open ? 1 : 0; lidInfo(c, which); sfx(open ? 'dooropen' : 'door'); }
@@ -2889,7 +2965,7 @@ function shoot() {
     { const bh = blockRay(gun.ray.origin, gun.ray.direction, h ? h.distance : gun.far); if (bh) h = bh; }
     const ch = gun.intersectObjects(cars.flatMap(c => [c.body, ...c.wheels.map(w => w.pivot)]), true)[0]; let tireHit = null;
     if (ch && (!h || ch.distance < h.distance)) { h = ch; let o = ch.object; while (o && !o.userData.car && !o.userData.wheelOf) o = o.parent; if (o && o.userData.wheelOf) { tireHit = o.userData.wheelOf; carHit = tireHit.c; } else carHit = o && o.userData.car; }
-    if (tireHit) { popTire(tireHit.c, tireHit.w, true); damageCar(carHit, 3, true); } else if (carHit) damageCar(carHit, (sg ? 6 : 12) * dm, true);
+    if (tireHit) { popTire(tireHit.c, tireHit.w, true); damageCar(carHit, 3, true); } else if (carHit) { carShot(carHit, h, gun.ray.direction); damageCar(carHit, (sg ? 6 : 12) * dm, true); }
     tracer(h ? h.point : gun.ray.at(gun.far, new V3()));
     if (h) spark(h.point, h.object.userData.enemy ? 0xff6a3d : 0xffe9a0);
     if (h && h.object.userData.enemy) damageEnemy(h.object.userData.enemy, (h.object.userData.head ? (sg ? 28 : 60) : (sg ? 14 : 25)) * dm);
