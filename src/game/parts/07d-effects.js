@@ -62,6 +62,6 @@ const headBeam = new THREE.SpotLight(0xfff0c8, 0, 55, 0.55, 0.6, 1.2); headBeam.
 function beamTick() {
   const c = (typeof inCar !== 'undefined') ? inCar : null, n = 1 - (typeof dayLight !== 'undefined' ? dayLight : 1);
   if (!c || n < 0.05) { headBeam.intensity = 0; return; }
-  const f = Math.sin(c.h), g = Math.cos(c.h); headBeam.position.set(c.pos.x + f * 1.9, 0.85, c.pos.z + g * 1.9); headBeam.target.position.set(c.pos.x + f * 22, 0, c.pos.z + g * 22); headBeam.target.updateMatrixWorld(); headBeam.intensity = 5 * n;
+  const f = Math.sin(c.h), g = Math.cos(c.h); headBeam.position.set(c.pos.x + f * 1.9, 0.85, c.pos.z + g * 1.9); headBeam.target.position.set(c.pos.x + f * 22, 0, c.pos.z + g * 22); headBeam.target.updateMatrixWorld(); headBeam.intensity = 60 * n;
 }
 function fxTick(dt) { boomTick(dt); beamTick(); moodTick(dt); nasaTick(dt); fairTick(dt); a51Tick(dt); plTick(dt); entTick(dt); famTick(dt); bankVaultTick(dt); a51ExTick(dt); perfTick(dt); fightTick(dt); cyAirTick(dt); }

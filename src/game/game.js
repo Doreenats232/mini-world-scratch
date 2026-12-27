@@ -2051,7 +2051,7 @@ const headBeam = new THREE.SpotLight(0xfff0c8, 0, 55, 0.55, 0.6, 1.2); headBeam.
 function beamTick() {
   const c = (typeof inCar !== 'undefined') ? inCar : null, n = 1 - (typeof dayLight !== 'undefined' ? dayLight : 1);
   if (!c || n < 0.05) { headBeam.intensity = 0; return; }
-  const f = Math.sin(c.h), g = Math.cos(c.h); headBeam.position.set(c.pos.x + f * 1.9, 0.85, c.pos.z + g * 1.9); headBeam.target.position.set(c.pos.x + f * 22, 0, c.pos.z + g * 22); headBeam.target.updateMatrixWorld(); headBeam.intensity = 5 * n;
+  const f = Math.sin(c.h), g = Math.cos(c.h); headBeam.position.set(c.pos.x + f * 1.9, 0.85, c.pos.z + g * 1.9); headBeam.target.position.set(c.pos.x + f * 22, 0, c.pos.z + g * 22); headBeam.target.updateMatrixWorld(); headBeam.intensity = 60 * n;
 }
 function fxTick(dt) { boomTick(dt); beamTick(); moodTick(dt); nasaTick(dt); fairTick(dt); a51Tick(dt); plTick(dt); entTick(dt); famTick(dt); bankVaultTick(dt); a51ExTick(dt); perfTick(dt); fightTick(dt); cyAirTick(dt); }
 
@@ -3141,7 +3141,7 @@ function updateSky(dt) {
   dayLight = day; scene.background.copy(cTmp); scene.fog.color.copy(cTmp);
   { const sk = Math.min(1, Math.max(0, (sy + 0.03) / 0.4));
     sun.intensity = 0.05 + 1.2 * Math.pow(sk, 0.8);
-    hemi.intensity = 0.26 + 0.86 * Math.pow(sk, 0.7);
+    hemi.intensity = 0.48 + 0.64 * Math.pow(sk, 0.7);
     hemi.color.copy(SKYTOPC).lerp(_skyWhite, 0.45); hemi.groundColor.setHex(0x5a6150).multiplyScalar(0.25 + 0.75 * sk); }
   skyTick(dt, day, dusk, sy, a);
   lampUpdate(day); if (typeof glbSkyTick === 'function') glbSkyTick(day);
@@ -8767,6 +8767,36 @@ setInterval(() => {
   let has = false; try { has = localStorage.getItem(TESTKEY) !== null; } catch (e) {} resetBtn.style.display = ADMIN.on && has ? 'block' : 'none';
 }, 300);
 
+// ---------- REAL NIGHT LIGHTS: a small pool of true lights that moves to the nearest street lamps, room lamps and cars ----------
+// They light everything around them (people, furniture, walls, road). A fixed pool keeps it affordable.
+const mkPool = (n, color, dist, decay) => Array.from({ length: n }, () => { const l = new THREE.PointLight(color, 0, dist, decay); l.visible = false; scene.add(l); return l; });
+const NIGHTL = { street: mkPool(8, 0xffd28a, 28, 1.2), room: mkPool(4, 0xffe6b0, 16, 1.1), car: mkPool(3, 0xfff4d6, 20, 1.2), t: 0 };
+function lightPlace(pool, spots, power) {   // spots: {x, y, z, d}; nearest ones win
+  spots.sort((a, b) => a.d - b.d);
+  pool.forEach((l, i) => { const s = spots[i]; l.visible = true; if (!s) { l.intensity = 0; return; } l.position.set(s.x, s.y, s.z); l.intensity = power; });
+}
+const _lw = new THREE.Vector3();
+function nightLightsTick(dt) {
+  const n = 1 - dayLight, all = [NIGHTL.street, NIGHTL.room, NIGHTL.car];
+  if (n < 0.05 || PL.on) { for (const p of all) for (const l of p) { l.visible = false; l.intensity = 0; } return; }
+  const near = (x, z) => (x - P.pos.x) ** 2 + (z - P.pos.z) ** 2;
+  const cs = [];   // headlights follow the cars every frame
+  for (const c of cars) { const d = near(c.pos.x, c.pos.z); if (d < 3600 && !c.bike) cs.push({ x: c.pos.x + Math.sin(c.h) * 3.6, y: 1.1, z: c.pos.z + Math.cos(c.h) * 3.6, d }); }
+  lightPlace(NIGHTL.car, cs, 16 * n);
+  if ((NIGHTL.t -= dt) > 0) return; NIGHTL.t = 0.25;
+  const st = [];
+  for (const [x, z, ax] of lampPos) {
+    const d = near(x, z); if (d > 4900) continue;
+    const L = 25 + 50 * Math.round(((ax === 0 ? z : x) - 25) / 50), to = Math.sign(L - (ax === 0 ? z : x));
+    st.push({ x: x + (ax === 0 ? 0 : to * 0.85), y: 5, z: z + (ax === 0 ? to * 0.85 : 0), d });
+  }
+  lightPlace(NIGHTL.street, st, 30 * n);
+  const rm = [];
+  for (const u of useables) if (u.f === 'lamp' && !u.st && u.grp.parent) { u.grp.getWorldPosition(_lw); const d = near(_lw.x, _lw.z); if (d < 1600) rm.push({ x: _lw.x, y: _lw.y + 1.8, z: _lw.z, d }); }
+  lightPlace(NIGHTL.room, rm, 11 * n);
+}
+MW.nightLights = NIGHTL;
+
 // ---------- SPACE: fly the UFO up out of the atmosphere, see the round Earth and the Moon, fly to the Moon and land (no NASA needed) ----------
 // Units are metres. The Earth globe is scaled down (radius 40 km) so you can really fly out to see it.
 const SP = { R: 40000, moonR: 5000, moonD: 220000, ceil: 400000, k: 0, kS: 0, alt: 0, on: 0, earth: null, clouds: null, atmo: null, moon: null, earthTex: null, hud: null, home: null, ufoHome: null, landing: 0, tip: 0, near: 0.1, far: 320, hudT: 0 };
@@ -8923,7 +8953,7 @@ ren.setAnimationLoop(now => {
   }
   const _t0 = performance.now(); PERF.fr = now - last; const dt = Math.min((now - last) / 1000, 0.05); last = now; clock += dt; cool -= dt; if (typeof adminTick === 'function') adminTick(dt);
   cityT -= dt; if (cityT <= 0) { cityT = 0.3; updateCity(); } cullTick(dt); if (typeof glbFrameTick === 'function') glbFrameTick(dt);
-  updateSky(dt); nightjarTick(dt); thugsTick(dt); arrestsTick(dt); legendTick(dt); regentTick(dt); geenyTick(dt); updateUse(dt); elevTick(dt); carFxTick(dt); fxTick(dt); gpsTick(dt); if (!PL.on) { updateCitizens(dt); instLife(dt); policeTick(dt); bankTick(dt); prisonTick(dt); updateResidents(dt); updateTraffic(dt); } updateViewmodel(dt); updateFx(dt); updateCarFx(dt); updateSoldiers(dt);
+  updateSky(dt); nightjarTick(dt); thugsTick(dt); arrestsTick(dt); legendTick(dt); regentTick(dt); geenyTick(dt); updateUse(dt); elevTick(dt); carFxTick(dt); fxTick(dt); nightLightsTick(dt); gpsTick(dt); if (!PL.on) { updateCitizens(dt); instLife(dt); policeTick(dt); bankTick(dt); prisonTick(dt); updateResidents(dt); updateTraffic(dt); } updateViewmodel(dt); updateFx(dt); updateCarFx(dt); updateSoldiers(dt);
   { const pre = isTouch ? 'Tap DOOR: ' : 'Press E: '; let ht = ''; let carNear = null; if (!inCar) for (const c of cars) if (!c.dead && dist2(c.pos, P.pos) < 5) { carNear = c; break; } if (!inCar && !shopOpen) { if (shopNear()) ht = pre + 'open shop'; else { const u = nearestUse(), sv = u ? null : carServiceTarget(); if (u) ht = pre + USEN[u.f]; else if (sv) ht = pre + carServiceText(sv); else if (carNear) ht = pre + (carNear.bike ? 'get on bike' : 'open door'); else { const cz = nearestCitizen(); if (cz) ht = pre + 'talk to ' + cz.name + ' (' + (cz.label || cz.job) + ')'; } } } if (isTouch) { const cb = $('car'), want = !shopOpen && (inCar || !!ht); const lbl = inCar ? (inCar.bike ? 'OFF' : 'EXIT') : (carNear && !shopNear() && !nearestUse() ? 'DOOR' : 'USE'); if (cb._w !== want) { cb._w = want; cb.style.display = want ? 'flex' : 'none'; } if (cb._l !== lbl) { cb._l = lbl; cb.textContent = lbl; } } if (ht !== hintTxt) { hintTxt = ht; $('hint').textContent = ht; $('hint').style.display = ht ? 'block' : 'none'; } }
   miniT -= dt; if (miniT <= 0) { miniT = 0.066; if (!PL.on) drawMini(); }
   if (SLEEP.on) sleepTick(dt); else if (inCar) driveCar(dt); else if (enter) updateEnter(dt); else playerStep(dt);
