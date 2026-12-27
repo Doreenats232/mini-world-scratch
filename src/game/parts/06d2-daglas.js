@@ -58,9 +58,9 @@ function mkDag(typeName, col) {
   CAR_TYPES[typeName] = { ...(CAR_TYPES[typeName] || CAR_TYPES.sedan), L, W, hoodL: L * 0.25 };
   return { g, body, wheels, wr: d.wr * s, hood, trunk, doors };
 }
-// his fridge, sized to the old fridge's height, with both French doors on their own hinges
+// his fridge, a bit taller than a person, with both French doors on their own hinges
 function dagFridge(g) {
-  const d = DAG.fridge, s = 1.8 / (d.max[1] - d.min[1]), off = new THREE.Vector3(-(d.min[0] + d.max[0]) / 2, -d.min[1], 0);
+  const d = DAG.fridge, s = 2.2 / (d.max[1] - d.min[1]), off = new THREE.Vector3(-(d.min[0] + d.max[0]) / 2, -d.min[1], 0);
   const f = new THREE.Group(); f.position.z = -0.03 - 0.86 * s; g.add(f);
   const place = part => { const p = dagPart('fridge', part, s, null); p.position.fromArray(part === 'body' ? d.org : d.pos[part]).add(off).multiplyScalar(s); f.add(p); return p; };
   const main = dagPart('fridge', 'body', s, null); main.position.copy(off).multiplyScalar(s); f.add(main);
