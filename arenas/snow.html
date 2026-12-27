@@ -1,0 +1,168 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Snow land arena</title>
+<style>body{margin:0;overflow:hidden;font:14px sans-serif}#ui{position:fixed;left:10px;top:10px}button{padding:10px 14px;margin:0 6px 6px 0;border:0;border-radius:8px;background:#1b2436;color:#fff;cursor:pointer}</style></head><body><div id="ui"><button id="gate">Gate</button><button id="hall">Great hall</button><button id="hill">Hill top</button><button id="night">Day / night</button><button id="sky">Bird view</button><div id="name">WASD or arrows to walk, Space to jump, drag to look</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script>
+function mergeGeometries(list) { const out = new THREE.BufferGeometry(), g = list.map(x => x.index ? x.toNonIndexed() : x); for (const n of ['position', 'normal', 'color']) { const a = []; for (const x of g) a.push(...x.attributes[n].array); out.setAttribute(n, new THREE.Float32BufferAttribute(a, 3)); } return out; }
+const CITMAT = new THREE.MeshLambertMaterial({ vertexColors: true });
+const SKINS = [0xf1c8a5, 0xe0b48f, 0xc68e5e, 0xa5714a, 0x8d5a3b, 0x6b4226], HAIRS = [0x1a1a1a, 0x3b2a1e, 0x6b4423, 0xb5651d, 0xd9b36c, 0x777777];
+const SHIRTS = [0xc0392b, 0x2980b9, 0x27ae60, 0xf1c40f, 0x8e44ad, 0xecf0f1, 0xe67e22, 0x16a085, 0xd35400, 0x34495e, 0xe84393, 0x7f8c8d], PANTS = [0x2c3e50, 0x34495e, 0x6b4423, 0x222222, 0x556b2f, 0x7f8c8d];
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function cbox(w, h, d, x, y, z, col) {
+  const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z);
+  const n = g.attributes.position.count, c = new Float32Array(n * 3), k = new THREE.Color(col);
+  for (let i = 0; i < n; i++) { c[i * 3] = k.r; c[i * 3 + 1] = k.g; c[i * 3 + 2] = k.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
+}
+function jointBend(upper, lower, knee) { const m = lower.children[0]; m.onBeforeRender = () => { const a = upper.rotation.x, drop = knee && a < -1 ? -0.28 : 0; for (const c of upper.parent.children) { if (c.userData.y0 === undefined) c.userData.y0 = c.position.y; c.position.y = c.userData.y0 + drop; } const v = knee ? (a < -1 ? -a : 0.08 + Math.max(0, a) * 1.3) : -0.2 - Math.max(0, -a) * 0.5; if (lower.rotation.x !== v) { lower.rotation.x = v; lower.updateMatrixWorld(true); } }; }
+function mkCitizenModel(o) {
+  const sh = o.shirt, pn = o.pants, sk = o.skin, body = [], arm = [], leg = [];
+  body.push(cbox(0.64, 0.7, 0.34, 0, 1.15, 0, sh), cbox(0.6, 0.26, 0.32, 0, 0.74, 0, pn), cbox(0.15, 0.12, 0.15, 0, 1.56, 0, sk), cbox(0.38, 0.4, 0.38, 0, 1.84, 0, sk), cbox(0.07, 0.1, 0.07, 0, 1.8, 0.2, sk),
+    cbox(0.07, 0.06, 0.02, -(o.eye || 0.09), 1.87, 0.19, 0x111111), cbox(0.07, 0.06, 0.02, o.eye || 0.09, 1.87, 0.19, 0x111111), cbox(0.12, o.woman ? 0.04 : 0.025, 0.02, 0, 1.74, 0.19, o.lips || 0x9c3f36));
+  const H = o.hair, st = o.style || 'short', hb = (w, h, d, x, y, z) => body.push(cbox(w, h, d, x, y, z, H));
+  if (st !== 'bald') { hb(0.42, 0.12, 0.42, 0, 2.06, 0); hb(0.42, st === 'long' || st === 'braids' ? 0.75 : st === 'bob' ? 0.45 : 0.32, 0.1, 0, st === 'long' || st === 'braids' ? 1.7 : st === 'bob' ? 1.86 : 1.92, -0.2); }
+  if (st === 'long' || st === 'bob') for (const x of [-0.22, 0.22]) hb(0.08, st === 'long' ? 0.6 : 0.36, 0.3, x, st === 'long' ? 1.78 : 1.9, -0.02);
+  if (st === 'bun') hb(0.22, 0.2, 0.2, 0, 2.18, -0.1);
+  if (st === 'ponytail') hb(0.14, 0.55, 0.14, 0, 1.75, -0.32);
+  if (st === 'afro') hb(0.56, 0.3, 0.52, 0, 2.11, -0.04);
+  if (st === 'flat') hb(0.4, 0.14, 0.4, 0, 2.17, 0);
+  if (st === 'braids') for (const x of [-0.17, 0.17]) hb(0.09, 0.5, 0.09, x, 1.55, 0.2);
+  if (o.beard) hb(0.3, 0.13, 0.06, 0, 1.69, 0.19);
+  if (o.skirt) body.push(cbox(0.72, 0.3, 0.42, 0, 0.66, 0, o.pants));
+  if (o.woman) body.push(cbox(0.46, 0.14, 0.08, 0, 1.3, 0.19, sh));
+  if (o.earring) for (const x of [-0.21, 0.21]) body.push(cbox(0.04, 0.09, 0.04, x, 1.76, 0, o.earring));
+  if (o.hat) body.push(cbox(0.5, 0.12, 0.5, 0, 2.14, 0, o.hat), cbox(0.5, 0.03, 0.2, 0, 2.09, 0.27, o.hat));
+  if (o.glasses) body.push(cbox(0.3, 0.07, 0.02, 0, 1.87, 0.2, 0x222222));
+  if (o.pack) body.push(cbox(0.5, 0.55, 0.18, 0, 1.2, -0.26, o.pack));
+  if (o.vest) body.push(cbox(0.68, 0.5, 0.38, 0, 1.2, 0, o.vest));
+  if (o.apron) body.push(cbox(0.5, 0.6, 0.04, 0, 1.0, 0.2, 0xf2f2f2));
+  if (o.guitar) body.push(cbox(0.5, 0.45, 0.12, 0, 1.0, 0.28, 0x8b5a2b), cbox(0.08, 0.7, 0.06, 0.22, 1.5, 0.3, 0x5a3b1f));
+  arm.push(cbox(0.2, 0.38, 0.2, 0, -0.18, 0, sh));
+  const fore = [cbox(0.16, 0.3, 0.16, 0, -0.15, 0, sk), cbox(0.15, 0.13, 0.15, 0, -0.36, 0, sk)], shin = [cbox(0.22, 0.5, 0.24, 0, -0.24, 0, o.skirt ? sk : pn), cbox(0.26, 0.12, 0.36, 0, -0.44, 0.05, 0x222222)];
+  leg.push(cbox(0.24, 0.52, 0.26, 0, -0.25, 0, o.skirt ? sk : pn));
+  const extraR = []; if (o.bag) extraR.push(cbox(0.3, 0.34, 0.14, 0.05, -0.62, 0.08, o.bag)); if (o.tool) extraR.push(cbox(0.08, 0.4, 0.08, 0, -0.55, 0.1, 0x8a8a8a), cbox(0.2, 0.1, 0.1, 0, -0.75, 0.1, 0x555555));
+  const g = new THREE.Group(), part = (list, x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); p.add(new THREE.Mesh(mergeGeometries(list.map(q => q.clone()), false), CITMAT)); g.add(p); return p; };
+  g.add(new THREE.Mesh(mergeGeometries(body, false).scale(1, 0.8, 1).translate(0, 0.428, 0), CITMAT)); g.scale.set(o.wide || 1, o.tall || 1, o.wide || 1);
+  const limb = (list, low, x, y, at, knee) => { const up = part(list, x, y), lo = new THREE.Group(); lo.position.y = at; lo.add(new THREE.Mesh(mergeGeometries(low.map(q => q.clone()), false), CITMAT)); up.add(lo); jointBend(up, lo, knee); return up; };
+  return { g, aL: limb(arm, fore, -0.42, 1.58, -0.37), aR: limb(arm, [...fore, ...extraR], 0.42, 1.58, -0.37), lL: limb(leg, shin, -0.16, 1, -0.5, true), lR: limb(leg, shin, 0.16, 1, -0.5, true) };
+}
+function outfit(job, look) {
+  const o = { ...look, hat: Math.random() < 0.25 ? pick(SHIRTS) : 0, glasses: Math.random() < 0.2, pack: Math.random() < 0.2 ? pick(SHIRTS) : 0 };
+  if (job === 'worker') Object.assign(o, { hat: 0xf1c40f, vest: 0xff7f11, shirt: 0x7f8c8d, tool: true, pack: 0 });
+  if (job === 'vendor') Object.assign(o, { hat: 0, apron: true, pack: 0 });
+  if (job === 'busker') Object.assign(o, { guitar: true, hat: 0x1b4f8a, pack: 0 });
+  if (job === 'jogger') Object.assign(o, { pack: 0, hat: 0, shirt: pick([0xff4d4d, 0x4dd2ff, 0xb6ff4d]), pants: 0x222222 });
+  if (job === 'shopper') o.bag = pick([0xc0392b, 0x2980b9, 0xf1c40f, 0xecf0f1]);
+  if (job === 'cyclist') Object.assign(o, { hat: pick([0xff4d4d, 0x4dd2ff, 0xf1c40f]), pack: 0 });
+  if (job === 'sweeper') Object.assign(o, { hat: 0x2ecc71, vest: 0x2ecc71, pack: 0 });
+  if (job === 'inmate') Object.assign(o, { shirt: 0xe67e22, pants: 0xe67e22, hat: 0, pack: 0, glasses: false });
+  if (job === 'thief') Object.assign(o, { hat: 0x111111, shirt: 0x151515, pants: 0x1a1a1a, pack: 0, glasses: true });
+  if (job === 'officer') Object.assign(o, { hat: 0x0b1d4a, shirt: 0x1d3a8a, pants: 0x14213d, pack: 0, glasses: false });
+  if (job === 'teacher') Object.assign(o, { glasses: true, shirt: 0x8e6bbf, pants: 0x3b3b4f, hat: 0, pack: 0 });
+  if (job === 'guard') Object.assign(o, { hat: 0x1b2a49, shirt: 0x1b2a49, pants: 0x14213d, pack: 0, glasses: false });
+  if (job === 'student') Object.assign(o, { pack: pick(SHIRTS), hat: 0 });
+  if (job === 'suit') Object.assign(o, { shirt: 0xecf0f1, pants: 0x2c3e50, hat: 0, pack: 0, glasses: Math.random() < 0.4 });
+  return o;
+}
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 900), ren = new THREE.WebGLRenderer({ antialias: true });
+const V3 = THREE.Vector3, solids = new Map(), MW = {}; let inCar = null; const msg = () => {};
+// ---------- entities / physics ----------
+const mkEnt = (x, y, z, R, H) => ({ pos: new V3(x, y, z), vel: new V3(), R, H, ground: false });
+function hit(e, b) { return e.pos.x + e.R > b.min.x && e.pos.x - e.R < b.max.x && e.pos.z + e.R > b.min.z && e.pos.z - e.R < b.max.z && e.pos.y + e.H > b.min.y && e.pos.y < b.max.y; }
+function move(e, axis, d) {
+  e.pos[axis] += d;
+  for (const b of solids.values()) {
+    if (!hit(e, b)) continue;
+    if (axis === 'y') { if (d <= 0) { e.pos.y = b.max.y; e.vel.y = 0; e.ground = true; } else { e.pos.y = b.min.y - e.H; e.vel.y = 0; } }
+    else e.pos[axis] = d > 0 ? b.min[axis] - e.R : b.max[axis] + e.R;
+  }
+}
+let GRAV = 28;
+function phys(e, mx, mz, dt) { e.vel.y -= GRAV * dt; move(e, 'x', mx * dt); move(e, 'z', mz * dt); e.ground = false; move(e, 'y', e.vel.y * dt); const floor = snowH(e.pos.x, e.pos.z); if (e.pos.y <= floor) { e.pos.y = floor; e.vel.y = 0; e.ground = true; } }
+const dist2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+ren.setSize(innerWidth, innerHeight); document.body.appendChild(ren.domElement); scene.fog = new THREE.Fog(0xbcd4f0, 140, 520);
+const hemi = new THREE.HemisphereLight(0xffffff, 0x667799, 0.85), sun = new THREE.DirectionalLight(0xfff2dd, 0.55); sun.position.set(40, 80, 60); scene.add(hemi, sun);
+const P = mkEnt(0, 1, -825, 0.4, 1.8);
+// ---------- SNOW LAND: snowy hills you can walk over, and a castle you can go inside. Z takes you there and back ----------
+function snowH(x, z) {   // ground height; 0 outside the snow land and flat around the castle
+  const dx = x, dz = z + 900, r = Math.hypot(dx, dz); if (r > 175 || r < 55) return 0;
+  const edge = Math.min(1, (r - 55) / 30, (175 - r) / 30), road = dz > 0 ? Math.min(1, Math.max(0, (Math.abs(dx) - 6) / 14)) : 1;
+  let h = 0; for (const [hx, hz, hr, hh] of [[-105, -20, 45, 17], [100, 35, 40, 13], [30, -115, 55, 24], [-60, 95, 35, 9], [-75, -100, 40, 14], [115, -60, 38, 16], [70, 105, 32, 8]]) h += hh * Math.exp(-((dx - hx) ** 2 + (dz - hz) ** 2) / (hr * hr * 0.4));
+  return h * edge * road;
+}
+const SNOW = { x: 0, z: -900, torches: [], flakes: null, back: null };
+(function buildSnow() {
+  const lam = (c, extra) => new THREE.MeshLambertMaterial({ color: c, ...extra }), stone = lam(0x8d929c), dark = lam(0x5f6470), roof = lam(0x2f4a7a), wood = lam(0x6b4423), red = lam(0x9b1c2c), gold = lam(0xd9a92e), white = lam(0xf6f9ff);
+  const g = new THREE.Group(); g.position.set(SNOW.x, 0, SNOW.z); scene.add(g);
+  // the land
+  const geo = new THREE.PlaneGeometry(350, 350, 110, 110).rotateX(-Math.PI / 2), p = geo.attributes.position, col = [], c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) { const h = snowH(p.getX(i), p.getZ(i) + SNOW.z); p.setY(i, h + 0.08); c.setHex(0xeef4ff).lerp(new THREE.Color(0xb9cdee), Math.min(1, h / 24) * 0.7 + Math.random() * 0.12); col.push(c.r, c.g, c.b); }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals(); g.add(new THREE.Mesh(geo, lam(0xffffff, { vertexColors: true })));
+  let n = 0;
+  const box = (mat, x, y, z, w, h, d, solid = true) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y + h / 2, z); g.add(m); if (solid) solids.set('snow' + n++, new THREE.Box3(new V3(SNOW.x + x - w / 2, y, SNOW.z + z - d / 2), new V3(SNOW.x + x + w / 2, y + h, SNOW.z + z + d / 2))); return m; };
+  const teeth = (x0, z0, x1, z1, y) => { const k = Math.floor(Math.hypot(x1 - x0, z1 - z0) / 3); for (let i = 0; i <= k; i++) box(stone, x0 + (x1 - x0) * i / k, y, z0 + (z1 - z0) * i / k, 1.4, 1.2, 1.4, false); };
+  // outer wall with a wide gate facing the city
+  box(stone, 0, 0, -35, 72, 10, 3); box(stone, -35, 0, 0, 3, 10, 70); box(stone, 35, 0, 0, 3, 10, 70);
+  box(stone, -21, 0, 35, 30, 10, 3); box(stone, 21, 0, 35, 30, 10, 3); box(stone, 0, 7, 35, 12, 3, 3); box(wood, -6.6, 0, 38, 0.6, 7, 5); box(wood, 6.6, 0, 38, 0.6, 7, 5);
+  for (const [a, b, c2, d] of [[-35, -35, 35, -35], [-35, 35, 35, 35], [-35, -35, -35, 35], [35, -35, 35, 35]]) teeth(a, b, c2, d, 10);
+  // round towers with pointed snowy roofs
+  for (const [x, z, h] of [[-35, -35, 18], [35, -35, 18], [-35, 35, 16], [35, 35, 16], [-9, 37, 14], [9, 37, 14]]) {
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 4, h, 12), stone); t.position.set(x, h / 2, z); g.add(t);
+    solids.set('snow' + n++, new THREE.Box3(new V3(SNOW.x + x - 3, 0, SNOW.z + z - 3), new V3(SNOW.x + x + 3, h, SNOW.z + z + 3)));
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(4.6, 7, 12), roof); cone.position.set(x, h + 3.5, z); g.add(cone);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(1.7, 2.6, 12), white); cap.position.set(x, h + 5.9, z); g.add(cap);
+  }
+  // the great hall (keep): open doorway, high ceiling
+  box(dark, 0, 0, -28, 34, 12, 1.5); box(dark, -17, 0, -13, 1.5, 12, 30); box(dark, 17, 0, -13, 1.5, 12, 30);
+  box(dark, -10.5, 0, 2, 13, 12, 1.5); box(dark, 10.5, 0, 2, 13, 12, 1.5); box(dark, 0, 6, 2, 8, 6, 1.5); box(roof, 0, 12, -13, 37, 1, 33, false); box(white, 0, 13, -13, 30, 0.5, 26, false); teeth(-17, 2, 17, 2, 13);
+  for (const x of [-9, 9]) for (const z of [-4, -13, -22]) box(stone, x, 0, z, 1.6, 12, 1.6);
+  // inside: red carpet, throne, two long tables with benches, banners and torches
+  box(red, 0, 0.09, -11, 4, 0.04, 30, false); box(stone, 0, 0, -25, 9, 0.35, 4, false);
+  box(gold, 0, 0.35, -25.5, 2, 1, 1.6); box(gold, 0, 1.35, -26.2, 2, 2.8, 0.3, false); box(red, 0, 1.36, -25.4, 1.6, 0.15, 1.2, false);
+  for (const x of [-12.5, 12.5]) { box(wood, x, 0, -13, 2.4, 1, 14); for (const s of [-2, 2]) box(wood, x + s, 0, -13, 0.6, 0.55, 14); }
+  for (const x of [-5, 5]) box(red, x, 6, -27.1, 2.4, 5, 0.15, false);
+  for (const [x, z] of [[-15.9, -6], [-15.9, -20], [15.9, -6], [15.9, -20], [-6, -26.9], [6, -26.9], [-7.5, 36.8], [7.5, 36.8]]) {
+    box(wood, x, 3, z, 0.25, 0.9, 0.25, false); const f = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.8, 7), new THREE.MeshBasicMaterial({ color: 0xffa531 })); f.position.set(x, 4.3, z); g.add(f); SNOW.torches.push({ x: SNOW.x + x, y: 4.3, z: SNOW.z + z });
+  }
+  // snowy pine trees on the slopes
+  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.45, 2, 6), wood, 160), leaf = new THREE.InstancedMesh(new THREE.ConeGeometry(2.2, 5, 8), lam(0x2e5b47), 160), top = new THREE.InstancedMesh(new THREE.ConeGeometry(1.1, 2.2, 8), white, 160), m4 = new THREE.Matrix4();
+  for (let i = 0; i < 160;) { const a = Math.random() * 6.283, r = 58 + Math.random() * 110, x = Math.cos(a) * r, z = Math.sin(a) * r; if (z > 0 && Math.abs(x) < 14) continue; const y = snowH(x, z + SNOW.z); trunk.setMatrixAt(i, m4.makeTranslation(x, y + 1, z)); leaf.setMatrixAt(i, m4.makeTranslation(x, y + 4, z)); top.setMatrixAt(i, m4.makeTranslation(x, y + 5.7, z)); i++; }
+  g.add(trunk, leaf, top);
+  // falling snow that stays around you
+  const f = new Float32Array(1500 * 3); for (let i = 0; i < f.length; i += 3) { f[i] = Math.random() * 60 - 30; f[i + 1] = Math.random() * 25; f[i + 2] = Math.random() * 60 - 30; }
+  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(f, 3)); SNOW.flakes = new THREE.Points(fg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.16 })); SNOW.flakes.frustumCulled = false; SNOW.flakes.visible = false; scene.add(SNOW.flakes);
+})();
+function snowTick(dt) {
+  const F = SNOW.flakes, near = Math.hypot(P.pos.x - SNOW.x, P.pos.z - SNOW.z) < 190; F.visible = near; if (!near) return;
+  F.position.set(P.pos.x, P.pos.y - 2, P.pos.z); const a = F.geometry.attributes.position;
+  for (let i = 0; i < a.count; i++) { let y = a.getY(i) - (2 + (i % 5) * 0.4) * dt; if (y < 0) y += 25; a.setY(i, y); } a.needsUpdate = true;
+}
+MW.snow = SNOW; MW.snowH = snowH;
+
+const M = mkCitizenModel({ skin: SKINS[4], hair: HAIRS[0], shirt: 0xc0392b, pants: 0x2c3e50, style: 'short', hat: 0x1b4f8a }); scene.add(M.g);
+const lights = SNOW.torches.map(t => { const l = new THREE.PointLight(0xffa040, 0, 18, 1.5); l.position.set(t.x, t.y, t.z); scene.add(l); return l; });
+let night = false, bird = false, yaw = 0, pit = 0.3, drag = null, ph = 0, face = Math.PI; const keys = {};
+function time() { const c = night ? 0x0d1730 : 0xbcd4f0; ren.setClearColor(c); scene.fog.color.setHex(c); hemi.intensity = night ? 0.35 : 0.85; sun.intensity = night ? 0.1 : 0.55; lights.forEach(l => l.intensity = night ? 1.6 : 0.3); }
+time();
+const go = (x, y, z) => { P.pos.set(x, y, z); P.vel.set(0, 0, 0); bird = false; yaw = 0; };
+const $ = id => document.getElementById(id);
+$('gate').onclick = () => go(0, 1, -840); $('hall').onclick = () => go(0, 1, -897); $('hill').onclick = () => go(30, 30, -1015);
+$('night').onclick = () => { night = !night; time(); }; $('sky').onclick = () => bird = !bird;
+onkeydown = e => { keys[e.code] = 1; if (e.code === 'Space') e.preventDefault(); }; onkeyup = e => keys[e.code] = 0;
+ren.domElement.style.touchAction = 'none';
+ren.domElement.onpointerdown = e => drag = [e.clientX, e.clientY]; onpointerup = () => drag = null;
+onpointermove = e => { if (!drag) return; yaw -= (e.clientX - drag[0]) * 0.006; pit = Math.max(-0.1, Math.min(1.3, pit + (e.clientY - drag[1]) * 0.004)); drag = [e.clientX, e.clientY]; };
+onresize = () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); ren.setSize(innerWidth, innerHeight); };
+// hold buttons for touch screens
+for (const [label, code] of [['▲', 'KeyW'], ['▼', 'KeyS'], ['◀', 'KeyA'], ['▶', 'KeyD']]) { const b = document.createElement('button'); b.textContent = label; b.onpointerdown = () => keys[code] = 1; b.onpointerup = b.onpointerleave = () => keys[code] = 0; $('ui').appendChild(b); }
+function step(dt) {
+  const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  const mx = -Math.sin(yaw) * f + Math.cos(yaw) * s, mz = -Math.cos(yaw) * f - Math.sin(yaw) * s, L = Math.hypot(mx, mz), sp = L ? 9 / L : 0;
+  if (keys.Space && P.ground) P.vel.y = 10;
+  phys(P, mx * sp, mz * sp, dt); if (L) { face = Math.atan2(mx, mz); ph += dt * 10; }
+  const w = L ? Math.sin(ph) * 0.7 : 0; M.lL.rotation.x = w; M.lR.rotation.x = -w; M.aL.rotation.x = -w; M.aR.rotation.x = w;
+  M.g.position.copy(P.pos); M.g.rotation.y = face; snowTick(dt);
+}
+let last = 0; (function loop(now) { requestAnimationFrame(loop); step(Math.min(0.033, (now - last) / 1000 || 0)); last = now;
+  if (bird) { cam.position.set(120, 140, -760); cam.lookAt(0, 0, -900); }
+  else { const d = 9, t = P.pos.clone(); t.y += 1.8; cam.position.set(t.x + Math.sin(yaw) * Math.cos(pit) * d, t.y + Math.sin(pit) * d, t.z + Math.cos(yaw) * Math.cos(pit) * d); cam.position.y = Math.max(cam.position.y, snowH(cam.position.x, cam.position.z) + 0.6); cam.lookAt(t); }
+  ren.render(scene, cam); })(0);
+</script></body></html>
