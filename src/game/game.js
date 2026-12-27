@@ -4582,7 +4582,7 @@ function seatedPerson(seed, name, driver) {
 function setOccupants(c, list) { // list: [{ seat: 0 driver | 1 front passenger | 2,3 sofa, seed, name }]
   if (c.occ) { c.body.remove(c.occ); c.occ.children.forEach(m => m.geometry.dispose()); c.occ = null; }
   if (!list.length || c.bike) return; const d = carDims(c), grp = (c.occ = new THREE.Group()), x = d.seatX;
-  for (const p of list) { const m = seatedPerson(p.seed, p.name, p.seat === 0); m.position.set([x, -x, x, -x][p.seat], 0, d.seatZ - (p.seat > 1 ? 0.95 : 0)); grp.add(m); }
+  for (const p of list) { const m = seatedPerson(p.seed, p.name, p.seat === 0); if (d.dag) m.scale.setScalar(0.92); m.position.set([x, -x, x, -x][p.seat], d.seatY || 0, d.seatZ - (p.seat > 1 ? 0.95 : 0)); grp.add(m); }
   c.body.add(grp);
 }
 const stranger = seat => { const name = pick(NAMES); return { seat, name, seed: name + Math.random() }; };
@@ -4605,13 +4605,42 @@ function ridersTick() {
   const B = pmod && rigBones(pmod); if (B) B.Head.scale.setScalar(on ? 0.001 : 1);
   if (!on) { if (mirrorMesh.parent) mirrorMesh.parent.remove(mirrorMesh); return; }
   const d = carDims(c), h = c.h + RIDERS.look;
-  const eye = carLocal(c, d.seatX, 1.52, d.seatZ - 0.04); cam.position.copy(eye); cam.lookAt(eye.x + Math.sin(h) * 5, eye.y - 0.7, eye.z + Math.cos(h) * 5);
+  const eye = carLocal(c, d.seatX, d.eyeY || 1.52, d.seatZ - 0.04); cam.position.copy(eye); cam.lookAt(eye.x + Math.sin(h) * 5, eye.y - 0.7, eye.z + Math.cos(h) * 5);
   if (cam.fov !== 78) { cam.fov = 78; cam.updateProjectionMatrix(); }
   if (mirrorMesh.parent !== c.body) c.body.add(mirrorMesh); mirrorMesh.position.set(0.05, 1.68, d.seatZ + 0.6);
   if (++RIDERS.t % 4) return;
   const from = carLocal(c, 0, 1.6, d.seatZ - 1.7); mirrorCam.position.copy(from); mirrorCam.lookAt(from.x - Math.sin(c.h) * 8, 1.2, from.z - Math.cos(c.h) * 8);
   const old = ren.getRenderTarget(); ren.setRenderTarget(mirrorRT); ren.render(scene, mirrorCam); ren.setRenderTarget(old);
 }
+
+// ---------- whoever drives sits in the driver's seat, behind the real steering wheel; no more cars driving themselves ----------
+const DAG_EYE = { family: [-0.36, 1.6, -0.36], taxi: [-0.36, 1.6, -0.36], police: [-0.36, 1.6, -0.36], sports: [-0.36, 1.4, -0.36], suv: [-0.36, 2.04, -0.36],
+  van: [-0.41, 1.84, -0.3], ambulance: [-0.41, 1.84, -0.3], matatu: [-0.41, 1.84, -0.3], lorry: [-0.47, 2.08, -0.2], firetruck: [-0.47, 2.08, -0.2], bus: [-0.5, 2.32, -0.45] };
+const _dimsBase = carDims;
+carDims = function (c) {
+  const d = _dimsBase(c), spec = DAGCARS[c.type], eye = spec && DAG_EYE[spec[0]];
+  if (eye && !d.dag) {
+    const m = DAG[spec[0]], s = spec[1] / (m.max[2] - m.min[2]);
+    d.seatX = (eye[0] - (m.min[0] + m.max[0]) / 2) * s; d.eyeY = (eye[1] - m.min[1]) * s; d.seatZ = (eye[2] - (m.min[2] + m.max[2]) / 2) * s + 0.04; d.seatY = d.eyeY - 1.42 * 0.92; d.dag = true;
+  }
+  return d;
+};
+function driversTick() {
+  for (const c of cars) {
+    if (c.bike || c.type === 'tractor') continue;
+    if (c === inCar) {                                   // you, seen from outside
+      if (!c.me) { const d = carDims(c), m = seatedPerson('you', 'you', true); m.position.set(d.seatX, d.seatY || 0, d.seatZ); if (d.dag) m.scale.setScalar(0.92); c.body.add(m); c.me = m; }
+      c.me.visible = !RIDERS.inside; continue;
+    }
+    if (c.me) { c.me.removeFromParent(); c.me.geometry.dispose(); c.me = null; }
+    const moving = c.lx2 !== undefined && Math.hypot(c.pos.x - c.lx2, c.pos.z - c.lz2) > 0.02; c.lx2 = c.pos.x; c.lz2 = c.pos.z;
+    if (moving && !c.occ && !c.dead) { setOccupants(c, [stranger(0)]); c.autoDriver = true; }     // police patrols and anything else on the move
+    else if (!moving && c.autoDriver && !c.ai && Math.abs(c.speed || 0) < 0.1) { c.still = (c.still || 0) + 1; if (c.still > 90) { setOccupants(c, []); c.autoDriver = false; c.still = 0; } }
+    else c.still = 0;
+  }
+}
+const _drvTraffic = updateTraffic;
+updateTraffic = function (dt) { _drvTraffic(dt); driversTick(); };
 
 // ---------- walls are solid for people, they path through doorways, and they really live at home ----------
 let navList = [], navAt = -1;

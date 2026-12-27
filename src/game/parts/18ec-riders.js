@@ -11,7 +11,7 @@ function seatedPerson(seed, name, driver) {
 function setOccupants(c, list) { // list: [{ seat: 0 driver | 1 front passenger | 2,3 sofa, seed, name }]
   if (c.occ) { c.body.remove(c.occ); c.occ.children.forEach(m => m.geometry.dispose()); c.occ = null; }
   if (!list.length || c.bike) return; const d = carDims(c), grp = (c.occ = new THREE.Group()), x = d.seatX;
-  for (const p of list) { const m = seatedPerson(p.seed, p.name, p.seat === 0); m.position.set([x, -x, x, -x][p.seat], 0, d.seatZ - (p.seat > 1 ? 0.95 : 0)); grp.add(m); }
+  for (const p of list) { const m = seatedPerson(p.seed, p.name, p.seat === 0); if (d.dag) m.scale.setScalar(0.92); m.position.set([x, -x, x, -x][p.seat], d.seatY || 0, d.seatZ - (p.seat > 1 ? 0.95 : 0)); grp.add(m); }
   c.body.add(grp);
 }
 const stranger = seat => { const name = pick(NAMES); return { seat, name, seed: name + Math.random() }; };
@@ -34,7 +34,7 @@ function ridersTick() {
   const B = pmod && rigBones(pmod); if (B) B.Head.scale.setScalar(on ? 0.001 : 1);
   if (!on) { if (mirrorMesh.parent) mirrorMesh.parent.remove(mirrorMesh); return; }
   const d = carDims(c), h = c.h + RIDERS.look;
-  const eye = carLocal(c, d.seatX, 1.52, d.seatZ - 0.04); cam.position.copy(eye); cam.lookAt(eye.x + Math.sin(h) * 5, eye.y - 0.7, eye.z + Math.cos(h) * 5);
+  const eye = carLocal(c, d.seatX, d.eyeY || 1.52, d.seatZ - 0.04); cam.position.copy(eye); cam.lookAt(eye.x + Math.sin(h) * 5, eye.y - 0.7, eye.z + Math.cos(h) * 5);
   if (cam.fov !== 78) { cam.fov = 78; cam.updateProjectionMatrix(); }
   if (mirrorMesh.parent !== c.body) c.body.add(mirrorMesh); mirrorMesh.position.set(0.05, 1.68, d.seatZ + 0.6);
   if (++RIDERS.t % 4) return;
