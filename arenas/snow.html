@@ -1,5 +1,5 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Snow land arena</title>
-<style>body{margin:0;overflow:hidden;font:14px sans-serif}#ui{position:fixed;left:10px;top:10px}button{padding:10px 14px;margin:0 6px 6px 0;border:0;border-radius:8px;background:#1b2436;color:#fff;cursor:pointer}</style></head><body><div id="ui"><button id="gate">Gate</button><button id="hall">Great hall</button><button id="hill">Hill top</button><button id="use">Open / close gate (E)</button><button id="wall">Wall top</button><button id="night">Day / night</button><button id="sky">Bird view</button><div id="name">WASD or arrows to walk, Space to jump, drag to look</div></div>
+<style>body{margin:0;overflow:hidden;font:14px sans-serif}#ui{position:fixed;left:10px;top:10px}button{padding:10px 14px;margin:0 6px 6px 0;border:0;border-radius:8px;background:#1b2436;color:#fff;cursor:pointer}</style></head><body><div id="ui"><button id="gate">Gate</button><button id="hall">Great hall</button><button id="king">Meet the king</button><button id="hill">Hill top</button><button id="use">Open / close gate (E)</button><button id="wall">Wall top</button><button id="night">Day / night</button><button id="sky">Bird view</button><div id="name">WASD or arrows to walk, Space to jump, drag to look</div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script>
 function mergeGeometries(list) { const out = new THREE.BufferGeometry(), g = list.map(x => x.index ? x.toNonIndexed() : x); for (const n of ['position', 'normal', 'color']) { const a = []; for (const x of g) a.push(...x.attributes[n].array); out.setAttribute(n, new THREE.Float32BufferAttribute(a, 3)); } return out; }
 const CITMAT = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -167,8 +167,6 @@ const SNOW = { x: 0, z: -900, gates: [], flags: [], torches: [], flakes: null, b
     for (let y = 1; y < h; y += 1.4) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, 0.14), iron); m.position.set(0, y, 0); G.port.add(m); }
     G.port.position.set(0, 0, z + 0.7); g.add(G.port); G.box = new THREE.Box3(new V3(SNOW.x - w / 2, 0, SNOW.z + z - 0.3), new V3(SNOW.x + w / 2, h, SNOW.z + z + 0.9)); solids.set(G.id, G.box); SNOW.gates.push(G); };
   gate(80, 18, 8); gate(35, 12, 7); gate(2, 8, 6);
-  // guards at the gates
-  for (const [x, z] of [[-11, 86], [11, 86], [-8, 41], [8, 41]]) { const G = mkCitizenModel({ skin: SKINS[3], hair: HAIRS[0], shirt: 0x1b2a49, pants: 0x14213d, hat: 0x8a8f99, vest: 0x9b1c2c }); G.g.position.set(x, 0, z); g.add(G.g); const sp = new THREE.Mesh(new THREE.BoxGeometry(0.1, 3, 0.1), wood); sp.position.set(0.55, 1.5, 0.2); G.g.add(sp); }
   // snowy pine trees on the slopes
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.45, 2, 6), wood, 160), leaf = new THREE.InstancedMesh(new THREE.ConeGeometry(2.2, 5, 8), lam(0x2e5b47), 160), top = new THREE.InstancedMesh(new THREE.ConeGeometry(1.1, 2.2, 8), white, 160), m4 = new THREE.Matrix4();
   for (let i = 0; i < 160;) { const a = Math.random() * 6.283, r = 112 + Math.random() * 130, x = Math.cos(a) * r, z = Math.sin(a) * r; if (z > 0 && Math.abs(x) < 14) continue; const y = snowH(x, z + SNOW.z); trunk.setMatrixAt(i, m4.makeTranslation(x, y + 1, z)); leaf.setMatrixAt(i, m4.makeTranslation(x, y + 4, z)); top.setMatrixAt(i, m4.makeTranslation(x, y + 5.7, z)); i++; }
@@ -193,6 +191,7 @@ const go = (x, y, z) => { P.pos.set(x, y, z); P.vel.set(0, 0, 0); bird = false; 
 const $ = id => document.getElementById(id);
 $('gate').onclick = () => go(0, 1, -806); $('hall').onclick = () => go(0, 1, -897); $('hill').onclick = () => go(30, 40, -1075);
 $('use').onclick = toggleGate; $('wall').onclick = () => go(-35, 11, -895);
+$('king').onclick = () => go(0, 1, -919);
 $('night').onclick = () => { night = !night; time(); }; $('sky').onclick = () => bird = !bird;
 onkeydown = e => { if (e.code === 'KeyE' && !e.repeat) toggleGate(); keys[e.code] = 1; if (e.code === 'Space') e.preventDefault(); }; onkeyup = e => keys[e.code] = 0;
 ren.domElement.style.touchAction = 'none';
@@ -206,8 +205,46 @@ function toggleGate() { const G = nearGate(); if (P.pos.z - G.z > -0.6 && P.pos.
 function gates(dt) { for (const G of SNOW.gates) { G.k = Math.max(0, Math.min(1, G.k + (G.open ? dt : -dt) * 0.6)); const lift = Math.min(1, G.k * 2), swing = Math.max(0, G.k * 2 - 1);
     G.port.position.y = lift * (G.box.max.y - 0.5); for (const L of G.leaves) L.pv.rotation.y = L.s * swing * 1.7; if (G.k > 0.95) solids.delete(G.id); else solids.set(G.id, G.box); }
   const t = performance.now() / 300; SNOW.flags.forEach((f, i) => f.rotation.y = Math.sin(t + i) * 0.35); }
+// ===== THE PEOPLE: a king, his court, guards, merchants and townsfolk =====
+const FOLK = [];
+const person = (who, x, z, o, extra = {}) => { const M = mkCitizenModel({ skin: pick(SKINS), hair: pick(HAIRS), shirt: pick(SHIRTS), pants: pick(PANTS), style: o.woman ? pick(['long', 'bun', 'braids']) : pick(['short', 'afro', 'bald']), ...o }); M.g.position.set(SNOW.x + x, extra.y || 0, SNOW.z + z); M.g.rotation.y = extra.face || 0; scene.add(M.g); const F = { ...M, who, ph: Math.random() * 6, i: 0, y: extra.y || 0, ...extra }; FOLK.push(F); return F; };
+const extraMesh = (F, w, h, d, x, y, z, col) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: col })); m.position.set(x, y, z); F.g.add(m); return m; };
+// the king on his throne, crowned and caped
+const king = person('king', 0, -25.45, { style: 'short', hair: 0x777777, beard: true, shirt: 0x6a1b9a, pants: 0x2c1654, vest: 0x9b1c2c }, { y: 0.9, sit: true, say: 'King Aldric: Welcome, traveller. My kingdom is yours to enjoy.' });
+extraMesh(king, 0.46, 0.14, 0.46, 0, 2.16, 0, 0xd9a92e); for (const [x, z] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19], [0, 0.2]]) extraMesh(king, 0.07, 0.16, 0.07, x, 2.3, z, 0xd9a92e); extraMesh(king, 0.1, 0.08, 0.03, 0, 2.17, 0.24, 0x2e6fdb);
+extraMesh(king, 0.72, 1.0, 0.08, 0, 0.95, -0.22, 0x9b1c2c); extraMesh(king, 0.76, 0.14, 0.4, 0, 1.45, 0, 0xf4f4f4);
+const queen = person('queen', 3.2, -25, { woman: true, style: 'long', shirt: 0x1d5fa8, pants: 0x1d5fa8, skirt: true, earring: 0xd9a92e }, { say: 'The Queen: Stay warm by the fire.' });
+extraMesh(queen, 0.4, 0.1, 0.4, 0, 2.15, 0, 0xd9a92e); extraMesh(queen, 0.1, 0.18, 0.05, 0, 2.27, 0.18, 0xd9a92e);
+const armour = { shirt: 0x8a8f99, pants: 0x14213d, hat: 0x8a8f99, vest: 0x9b1c2c, style: 'short' };
+const spear = F => { extraMesh(F, 0.08, 2.8, 0.08, 0.6, 1.4, 0.22, 0x6b4423); extraMesh(F, 0.14, 0.34, 0.06, 0.6, 2.95, 0.22, 0xd6dbe2); };
+for (const x of [-4, 4]) spear(person('royal guard', x, -22, armour, { say: 'Royal guard: Show respect before the king.' }));
+for (const [x, z, f] of [[-9.5, -9, 1.57], [9.5, -9, -1.57], [-9.5, -18, 1.57], [9.5, -18, -1.57]]) person('noble', x, z, { woman: z < -12, shirt: pick([0x6a1b9a, 0x16807a, 0xa8431d]), skirt: z < -12 }, { face: f, say: 'Noble: The king holds court today.' });
+// guards at the gates (given spears) and patrols
+for (const [x, z] of [[-11, 86], [11, 86], [-8, 41], [8, 41]]) spear(person('gate guard', x, z, armour, { say: 'Gate guard: Welcome to the kingdom.' }));
+const walk = (who, path, o, say, speed = 2.2, y = 0) => { const F = person(who, path[0][0], path[0][1], o, { path, say, speed, y }); if (who === 'patrol') spear(F); return F; };
+walk('patrol', [[-30, -35], [30, -35]], armour, 'Guard: All clear on the north wall.', 2, 10);
+walk('patrol', [[-70, 70], [70, 70], [70, -72], [-70, -72]], armour, 'Guard: Keeping watch.', 2.6);
+const lines = ['Long live the king!', 'Cold morning, is it not?', 'The market has fresh bread.', 'Have you seen the frozen pond?', 'I must get home before dark.'];
+for (const path of [[[-50, -50], [-50, 20], [-45, 50], [-5, 50]], [[50, -50], [50, 12], [40, 50], [5, 50]], [[-4, 72], [-4, 52], [-40, 52], [-4, 52]], [[4, 45], [4, 74], [40, 72], [30, 52]], [[-45, -52], [45, -52]]])
+  walk('townsperson', path, { woman: Math.random() < 0.5, hat: Math.random() < 0.5 ? pick(SHIRTS) : 0, bag: Math.random() < 0.4 ? 0x8b5a2b : 0 }, pick(lines), 1.6 + Math.random());
+walk('servant', [[-24, -20], [-24, 22], [24, 22], [24, -20], [24, 22], [-24, 22]], { apron: true, shirt: 0x7a5b43 }, 'Servant: The feast will not cook itself!', 2.4);
+for (const [x, z] of [[-32, 62.2], [-22, 62.2], [22, 62.2], [32, 62.2]]) person('merchant', x, z, { apron: true, woman: x > 0 }, { face: Math.PI, say: 'Merchant: Apples! Warm cloaks! Best prices!' });
+for (const [x, z] of [[-55, 37], [-49, 43]]) walk('child', [[x, z], [x + 7, z + 3], [x + 2, z - 6]], {}, 'Child: Watch me slide!', 3.2).g.scale.setScalar(0.65);
+let talking = '';
+function folk(dt) {
+  let line = '';
+  for (const F of FOLK) {
+    const p = F.g.position; let s = 0; const near = Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < 3.2 && Math.abs(P.pos.y - F.y) < 2.5;
+    if (near) line = F.say;
+    if (F.path && !near) { const [x, z] = F.path[F.i], dx = SNOW.x + x - p.x, dz = SNOW.z + z - p.z, d = Math.hypot(dx, dz), m = Math.min(d, F.speed * dt); if (d < 0.2) F.i = (F.i + 1) % F.path.length; else { p.x += dx / d * m; p.z += dz / d * m; F.g.rotation.y = Math.atan2(dx, dz); F.ph += dt * F.speed * 3.5; s = Math.sin(F.ph) * 0.6; } }
+    else if (near && !F.sit) F.g.rotation.y = Math.atan2(P.pos.x - p.x, P.pos.z - p.z);
+    F.lL.rotation.x = F.sit ? -1.45 : s; F.lR.rotation.x = F.sit ? -1.45 : -s; F.aL.rotation.x = F.sit ? -0.5 : -s; F.aR.rotation.x = F.sit ? -0.5 : s;
+    if (near && !F.sit && F.who !== 'queen' && !F.path) F.aR.rotation.x = -0.35 + Math.sin(performance.now() / 250) * 0.2;
+  }
+  if (line !== talking) { talking = line; document.getElementById('name').textContent = line || 'WASD or arrows to walk, Space to jump, E for gates'; }
+}
 function step(dt) {
-  gates(dt);
+  gates(dt); folk(dt);
   const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   const mx = -Math.sin(yaw) * f + Math.cos(yaw) * s, mz = -Math.cos(yaw) * f - Math.sin(yaw) * s, L = Math.hypot(mx, mz), sp = L ? 9 / L : 0;
   if (keys.Space && P.ground) P.vel.y = 10;
