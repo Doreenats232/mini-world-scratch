@@ -117,11 +117,18 @@ const low = p => p.children[p.children.length - 1];
 const skinM = low(H.aL).children[1].material, hands = [H.aL, H.aR].map(arm => {
   const lo = low(arm); lo.remove(lo.children[2]); const h = new THREE.Group(); h.position.y = -0.31; lo.add(h);
   const bx = (p, w, ht, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, ht, d), skinM); m.position.set(x, y, z); p.add(m); };
-  bx(h, 0.15, 0.09, 0.07, 0, -0.04, 0);
-  const fingers = [-0.054, -0.018, 0.018, 0.054].map(x => { const f = new THREE.Group(), tip = new THREE.Group(); f.position.set(x, -0.085, 0); bx(f, 0.03, 0.065, 0.035, 0, -0.03, 0); tip.position.y = -0.062; bx(tip, 0.028, 0.05, 0.032, 0, -0.022, 0); f.add(tip); h.add(f); return [f, tip]; });
-  const th = new THREE.Group(); th.position.set(arm === H.aL ? 0.085 : -0.085, -0.03, 0.01); bx(th, 0.035, 0.08, 0.04, 0, -0.035, 0); h.add(th);
-  return c => { fingers.forEach(([f, t]) => { f.rotation.x = -0.15 - 1.2 * c; t.rotation.x = -0.1 - 1.4 * c; }); th.rotation.x = -0.2 - 0.8 * c; };
+  bx(h, 0.17, 0.09, 0.08, 0, -0.04, 0);
+  const fingers = [-0.063, -0.021, 0.021, 0.063].map(x => { const f = new THREE.Group(), tip = new THREE.Group(); f.position.set(x, -0.085, 0); bx(f, 0.034, 0.085, 0.04, 0, -0.04, 0); tip.position.y = -0.085; bx(tip, 0.031, 0.065, 0.036, 0, -0.03, 0); f.add(tip); h.add(f); return [f, tip]; });
+  const th = new THREE.Group(); th.position.set(arm === H.aL ? -0.1 : 0.1, -0.03, 0.02); bx(th, 0.042, 0.1, 0.045, 0, -0.045, 0); h.add(th);
+  return Object.assign(c => { fingers.forEach(([f, t]) => { f.rotation.x = -0.15 - 1.2 * c; t.rotation.x = -0.1 - 1.4 * c; }); th.rotation.x = -0.2 - 0.8 * c; }, { h });
 });
+for (const [x, y, z] of [[-0.14, 0.2, -1.02], [0.13, 0.17, -0.55]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, 0.22), new THREE.MeshStandardMaterial({ color: 0xd9dde2, metalness: 0.7, roughness: 0.3 })); m.position.set(x, y, z); door.add(m); }
+// turn a hand so its fingers wrap round what it holds: across = along the bar, palmTo = the side the fingers close towards
+function turnHand(h, across, palmTo, down, w) {
+  H.g.updateMatrixWorld(true); const y = down.clone().negate().normalize(), z = new THREE.Vector3().crossVectors(across, y).normalize(); if (z.dot(palmTo) < 0) z.negate();
+  const x = new THREE.Vector3().crossVectors(y, z), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+  h.parent.getWorldQuaternion(qa); h.quaternion.identity().slerp(qa.invert().multiply(q), w);
+}
 // point a two-part limb at a spot in the world (bend 1 = knee, -1 = elbow); w blends it in
 const V = (x, y, z) => new THREE.Vector3(x, y, z), qa = new THREE.Quaternion(), X = V(1, 0, 0);
 function reach(limb, lenA, lenB, target, bend, w) {
@@ -132,7 +139,7 @@ function reach(limb, lenA, lenB, target, bend, w) {
   limb.quaternion.slerp(q, w); const lo = low(limb); lo.rotation.x += (bend * el - lo.rotation.x) * w;
 }
 const W = y => [Math.cos(y) * 0.15, -Math.sin(y) * 0.15], foot = (x, z, yaw, s) => [x + W(yaw)[0] * s, 0.07, z + W(yaw)[1] * s];
-const E = Math.PI / 2, base = { x: -3.2, y: 0, z: -0.45, yaw: E, bend: 0, fR: foot(-3.2, -0.45, E, 1), fL: foot(-3.2, -0.45, E, -1), gR: 0, gL: 0, cR: 0.15, cL: 0.15, door: 0, walk: 0 };
+let DUCK = 0.7, DROP = 0.14; const E = Math.PI / 2, base = { x: -3.2, y: 0, z: -0.45, yaw: E, bend: 0, lean: 0, fR: foot(-3.2, -0.45, E, 1), fL: foot(-3.2, -0.45, E, -1), gR: 0, gL: 0, cR: 0.15, cL: 0.15, door: 0, walk: 0 };
 const INR = [-0.36, 0.53, 0.5], INL = [-0.64, 0.53, 0.5];   // where the feet rest inside
 const steps = [[0, ''], [1.4, 'Walk to the car', { x: -1.55, walk: 1, fR: foot(-1.55, -0.45, E, 1), fL: foot(-1.55, -0.45, E, -1) }],
   [0.5, 'Grab the handle', { walk: 0, gR: 1, cR: 0.8, bend: 0.15 }],
@@ -145,20 +152,29 @@ const steps = [[0, ''], [1.4, 'Walk to the car', { x: -1.55, walk: 1, fR: foot(-
   [0.5, 'Lift the left foot', { fL: [-1.3, 0.82, 0.1], bend: 0.3 }],
   [0.5, 'Over the sill', { fL: [-0.84, 0.82, 0.34] }], [0.4, 'Feet inside', { fL: INL }],
   [0.6, 'Sit down', { x: -0.5, y: -0.16, z: -0.16, bend: 0.05 }],
-  [0.6, 'Reach for the door', { gL: 1, cL: 0.8 }], [0.7, 'Pull it shut', { door: 0 }],
+  [0.6, 'Reach for the door', { gL: 1, cL: 0.9, lean: 0.4, door: 1.0 }], [0.8, 'Pull it shut', { door: 0, lean: 0 }],
   [0.7, 'Hands to the wheel', { gL: 1, gR: 1, cR: 0.9, cL: 0.9, bend: -0.03 }]];
 const WHEEL = steps.length - 1;
 const poses = []; let prev = base; for (const [d, label, c] of steps) poses.push(prev = { ...prev, ...c, d, label });
+// poses tuned so head, body, arms and legs stay clear of the car and door
+DUCK = 0.426; DROP = 0.174; [{},{},{},{"door":1.257},{"door":1.222},{"z":-0.184},{"x":-1.092,"y":0.026},{"x":-0.952,"y":0.049,"z":-0.093,"lean":-0.082},{"x":-0.689,"y":0.003},{"x":-0.838,"y":-0.02,"door":1.221},{"y":-0.1,"z":-0.424},{"y":-0.016,"z":-0.45,"door":1.193},{"z":-0.153,"door":1.208},{"x":-0.52,"lean":0.237},{},{}].forEach((o, n) => Object.assign(poses[n], o));
+DUCK = 0.426; DROP = 0.174; [{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}].forEach((o, n) => Object.assign(poses[n], o));
+DUCK = 0.426; DROP = 0.174; [{},{},{},{"door":1.395},{"door":1.202},{"door":1.236},{"door":1.193},{},{},{"y":0.003,"z":-0.13,"door":1.233},{"z":-0.435,"door":1.182},{"y":0.008},{"z":-0.147},{"door":0.993},{},{}].forEach((o, n) => Object.assign(poses[n], o));
 let dir = 1, i = 1, t = 0, playing = false, speed = 1, inside = false, ph = 0, grip = 0;
-const handle = () => { car.g.updateMatrixWorld(true); return door.localToWorld(V(-0.06, 0.12, -1.02)); };
+const grab = inner => { car.g.updateMatrixWorld(true); return door.localToWorld(inner ? V(0.19, 0.2, -0.55) : V(-0.2, 0.24, -1.02)); };
 function apply(p, wheelW) {
-  H.g.position.set(p.x, p.y, p.z); H.g.rotation.y = p.yaw; spine.rotation.x = p.bend; door.rotation.y = p.door;
+  // duck while passing under the roof
+  const cl = v => Math.max(0, Math.min(1, v)), duck = cl((p.x + 1.85) / 0.45) * (1 - cl((p.x + 0.75) / 0.25));
+  H.g.position.set(p.x, p.y - DROP * duck, p.z); H.g.rotation.y = p.yaw; spine.rotation.set(Math.max(p.bend, DUCK * duck), 0, p.lean); door.rotation.y = p.door;
   const s = Math.sin(ph), f = V(Math.sin(p.yaw), 0, Math.cos(p.yaw));
   [[H.lR, p.fR, 1], [H.lL, p.fL, -1]].forEach(([leg, at, k]) => { const T = V(...at); if (p.walk) { T.copy(V(...foot(p.x, p.z, p.yaw, k))).addScaledVector(f, s * k * 0.28); T.y += Math.max(0, Math.cos(ph) * k) * 0.14; } reach(leg, 0.46, 0.43, T, 1, 1); });
+  const inner = p.x > -1, dq = door.getWorldQuaternion(new THREE.Quaternion()), along = V(0, 0, 1).applyQuaternion(dq), into = V(inner ? -1 : 1, 0, 0).applyQuaternion(dq);
   [[H.aR, p.gR, p.cR, 1, hands[1]], [H.aL, p.gL, p.cL, 0, hands[0]]].forEach(([arm, g, c, right, curl]) => {
-    arm.rotation.set(p.walk ? s * (right ? 0.5 : -0.5) : 0, 0, right ? 0.04 : -0.04); low(arm).rotation.set(-0.2, 0, 0); curl(c);
-    const rim = V(right ? -0.33 : -0.67, 1.07, 0.4), to = rim.clone().lerp(handle(), 1 - wheelW);
-    if (g > 0) reach(arm, 0.37, 0.36, to, -1, g);
+    arm.rotation.set(p.walk ? s * (right ? 0.5 : -0.5) : 0, 0, right ? 0.04 : -0.04); low(arm).rotation.set(-0.2, 0, 0); curl.h.quaternion.identity(); curl(c);
+    if (g <= 0) return;
+    const rim = V(right ? -0.39 : -0.61, 1.22, 0.3), to = rim.lerp(grab(inner), 1 - wheelW);
+    reach(arm, 0.37, 0.36, to, -1, g);
+    if (wheelW > 0.5) turnHand(curl.h, V(1, 0, 0), V(0, -1, 0), V(0, -0.25, 1), g); else turnHand(curl.h, along, into, V(0, -1, 0), g);
   });
 }
 function play(d) { if (playing || (d > 0) === inside) return; dir = d; i = d > 0 ? 1 : poses.length - 1; t = 0; playing = true; }
