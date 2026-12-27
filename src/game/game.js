@@ -4615,7 +4615,7 @@ function ridersTick() {
 
 // ---------- whoever drives sits in the driver's seat, behind the real steering wheel; no more cars driving themselves ----------
 const DAG_EYE = { family: [-0.36, 1.6, -0.36], taxi: [-0.36, 1.6, -0.36], police: [-0.36, 1.6, -0.36], sports: [-0.36, 1.4, -0.36], suv: [-0.36, 2.04, -0.36],
-  van: [-0.41, 1.84, -0.3], ambulance: [-0.41, 1.84, -0.3], matatu: [-0.41, 1.84, -0.3], lorry: [-0.47, 2.08, -0.2], firetruck: [-0.47, 2.08, -0.2], bus: [-0.5, 2.32, -0.45] };
+  van: [-0.41, 1.84, -0.3], ambulance: [-0.41, 1.84, -0.3], matatu: [-0.41, 1.84, -0.3], lorry: [-0.47, 2.08, -0.2], firetruck: [-0.47, 2.08, -0.2], pickup: [-0.47, 2.08, -0.2], towtruck: [-0.47, 2.08, -0.2], tanker: [-0.47, 2.08, -0.2], bus: [-0.5, 2.32, -0.45] };
 const _dimsBase = carDims;
 carDims = function (c) {
   const d = _dimsBase(c), spec = DAGCARS[c.type], eye = spec && DAG_EYE[spec[0]];
