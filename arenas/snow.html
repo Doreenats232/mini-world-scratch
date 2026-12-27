@@ -207,7 +207,19 @@ function gates(dt) { for (const G of SNOW.gates) { G.k = Math.max(0, Math.min(1,
   const t = performance.now() / 300; SNOW.flags.forEach((f, i) => f.rotation.y = Math.sin(t + i) * 0.35); }
 // ===== THE PEOPLE: a king, his court, guards, merchants and townsfolk =====
 const FOLK = [];
-const person = (who, x, z, o, extra = {}) => { const M = mkCitizenModel({ skin: pick(SKINS), hair: pick(HAIRS), shirt: pick(SHIRTS), pants: pick(PANTS), style: o.woman ? pick(['long', 'bun', 'braids']) : pick(['short', 'afro', 'bald']), ...o }); M.g.position.set(SNOW.x + x, extra.y || 0, SNOW.z + z); M.g.rotation.y = extra.face || 0; scene.add(M.g); const F = { ...M, who, ph: Math.random() * 6, i: 0, y: extra.y || 0, ...extra }; FOLK.push(F); return F; };
+const person = (who, x, z, o, extra = {}) => { const M = mkCitizenModel({ skin: pick(SKINS), hair: pick(HAIRS), shirt: pick(SHIRTS), pants: pick(PANTS), style: o.woman ? pick(['long', 'bun', 'braids']) : pick(['short', 'afro', 'bald']), ...o }); M.g.position.set(SNOW.x + x, extra.y || 0, SNOW.z + z); M.g.rotation.y = extra.face || 0; warm(M, o, who); scene.add(M.g); const F = { ...M, who, ph: Math.random() * 6, i: 0, y: extra.y || 0, ...extra }; FOLK.push(F); return F; };
+// winter clothes: long coat, fur collar, scarf, sleeves, gloves, boots and a warm hat
+const COATS = [0x6d2f2a, 0x2e4a62, 0x4a5d3a, 0x5b4636, 0x3d3552, 0x7a4f2b], SCARVES = [0xc0392b, 0xe6b422, 0x2e86c1, 0xecf0f1, 0x27845a];
+function warm(M, o, who) {
+  const royal = who === 'king' || who === 'queen', guard = !!o.vest && o.hat === 0x8a8f99, coat = royal ? o.shirt : guard ? 0x7d232b : pick(COATS), fur = royal ? 0xf4f4f4 : 0xd8cbb8, scarf = pick(SCARVES);
+  const add = (to, w, h, d, x, y, z, col) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: col })); m.position.set(x, y, z); to.add(m); };
+  add(M.g, 0.72, 0.82, 0.43, 0, 1.17, 0, coat); add(M.g, 0.76, 0.13, 0.47, 0, 0.77, 0, fur); add(M.g, 0.58, 0.14, 0.46, 0, 1.57, 0, fur); add(M.g, 0.1, 0.72, 0.02, 0, 1.15, 0.22, fur);
+  if (!royal) { add(M.g, 0.4, 0.12, 0.44, 0, 1.66, 0, scarf); add(M.g, 0.12, 0.36, 0.04, 0.14, 1.45, 0.24, scarf); }
+  for (const arm of [M.aL, M.aR]) { const lo = arm.children[arm.children.length - 1]; add(arm, 0.25, 0.4, 0.25, 0, -0.17, 0, coat); add(lo, 0.21, 0.26, 0.21, 0, -0.13, 0, coat); add(lo, 0.23, 0.07, 0.23, 0, -0.27, 0, fur); add(lo, 0.18, 0.16, 0.18, 0, -0.37, 0, 0x3a2a1e); }
+  for (const leg of [M.lL, M.lR]) { const lo = leg.children[leg.children.length - 1]; if (o.skirt) { add(leg, 0.27, 0.5, 0.29, 0, -0.25, 0, coat); add(lo, 0.25, 0.36, 0.27, 0, -0.17, 0, coat); } add(lo, 0.28, 0.3, 0.3, 0, -0.34, 0, 0x2b1f17); add(lo, 0.3, 0.07, 0.32, 0, -0.2, 0, fur); }
+  if (!royal && !guard) { const hat = pick(SCARVES); add(M.g, 0.46, 0.17, 0.46, 0, 2.1, 0, hat); add(M.g, 0.48, 0.07, 0.48, 0, 2.02, 0, fur); add(M.g, 0.13, 0.13, 0.13, 0, 2.24, 0, 0xffffff); }
+  if (guard) { add(M.g, 0.74, 1.0, 0.06, 0, 1.05, -0.27, coat); for (const x of [-0.22, 0.22]) add(M.g, 0.07, 0.24, 0.3, x, 1.88, 0, fur); }
+}
 const extraMesh = (F, w, h, d, x, y, z, col) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: col })); m.position.set(x, y, z); F.g.add(m); return m; };
 // the king on his throne, crowned and caped
 const king = person('king', 0, -25.45, { style: 'short', hair: 0x777777, beard: true, shirt: 0x6a1b9a, pants: 0x2c1654, vest: 0x9b1c2c }, { y: 0.9, sit: true, say: 'King Aldric: Welcome, traveller. My kingdom is yours to enjoy.' });
@@ -230,6 +242,7 @@ for (const path of [[[-50, -50], [-50, 20], [-45, 50], [-5, 50]], [[50, -50], [5
 walk('servant', [[-24, -20], [-24, 22], [24, 22], [24, -20], [24, 22], [-24, 22]], { apron: true, shirt: 0x7a5b43 }, 'Servant: The feast will not cook itself!', 2.4);
 for (const [x, z] of [[-32, 62.2], [-22, 62.2], [22, 62.2], [32, 62.2]]) person('merchant', x, z, { apron: true, woman: x > 0 }, { face: Math.PI, say: 'Merchant: Apples! Warm cloaks! Best prices!' });
 for (const [x, z] of [[-55, 37], [-49, 43]]) walk('child', [[x, z], [x + 7, z + 3], [x + 2, z - 6]], {}, 'Child: Watch me slide!', 3.2).g.scale.setScalar(0.65);
+warm(M, {}, 'you');
 let talking = '';
 function folk(dt) {
   let line = '';
@@ -244,13 +257,13 @@ function folk(dt) {
   if (line !== talking) { talking = line; document.getElementById('name').textContent = line || 'WASD or arrows to walk, Space to jump, E for gates'; }
 }
 function step(dt) {
-  gates(dt); folk(dt);
+  gates(dt); folk(dt); hemi.userData.indoor = Math.abs(P.pos.x) < 17 && P.pos.z + 900 > -28 && P.pos.z + 900 < 2;
   const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   const mx = -Math.sin(yaw) * f + Math.cos(yaw) * s, mz = -Math.cos(yaw) * f - Math.sin(yaw) * s, L = Math.hypot(mx, mz), sp = L ? 9 / L : 0;
   if (keys.Space && P.ground) P.vel.y = 10;
   phys(P, mx * sp, mz * sp, dt); if (L) { face = Math.atan2(mx, mz); ph += dt * 10; }
   const w = L ? Math.sin(ph) * 0.7 : 0; M.lL.rotation.x = w; M.lR.rotation.x = -w; M.aL.rotation.x = -w; M.aR.rotation.x = w;
-  M.g.position.copy(P.pos); M.g.rotation.y = face; snowTick(dt);
+  M.g.position.copy(P.pos); M.g.rotation.y = face; snowTick(dt); if (hemi.userData.indoor) SNOW.flakes.visible = false;
 }
 let last = 0; (function loop(now) { requestAnimationFrame(loop); step(Math.min(0.033, (now - last) / 1000 || 0)); last = now;
   if (bird) { cam.position.set(170, 200, -700); cam.lookAt(0, 0, -900); }

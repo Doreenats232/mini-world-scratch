@@ -42,9 +42,9 @@ for (const t in PLACE_TYPES) { const n = places().filter(p => p.type === t).leng
 bmTop.appendChild(mkBtn('✕ Close', () => closeMap(), '#c0392b')); bmEl.append(bmTop, bmBot); document.body.appendChild(bmEl);
 function centerMe() { const me = inCar ? inCar.pos : P.pos; bmv.cx = me.x; bmv.cz = me.z; }
 function openMap() { if (shopOpen) return; mapOpen = true; shopOpen = true; for (const k in keys) keys[k] = false; document.exitPointerLock && document.exitPointerLock(); bmc.width = innerWidth; bmc.height = innerHeight; bmv.s = Math.min(innerWidth, innerHeight) / 700; centerMe(); bmEl.style.display = 'block'; loopMap(); }
-function closeMap() { mapOpen = false; shopOpen = false; bmEl.style.display = 'none'; }
+function closeMap() { mapViewClose(); mapOpen = false; shopOpen = false; bmEl.style.display = 'none'; }
 const rafF = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : f => setTimeout(f, 50);
-function loopMap() { if (!mapOpen) return; drawBig(); rafF(loopMap); }
+function loopMap() { if (!mapOpen) return; drawBig(); mapViewMark(); rafF(loopMap); }
 function toggleMap() { mapOpen ? closeMap() : openMap(); }
 const mapBtn = document.createElement('div'); mapBtn.id = 'mapbtn'; mapBtn.className = 'b'; mapBtn.textContent = '🗺'; mapBtn.className = 'b hudbtn'; document.body.appendChild(mapBtn);
 mapBtn.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); toggleMap(); }, { passive: false });
@@ -54,8 +54,9 @@ const bmW = (sx, sy) => ({ x: bmv.cx + (sx - bmc.width / 2) / bmv.s, z: bmv.cz +
 function mapTap(sx, sy) {
   const w = bmW(sx, sy); let best = null, bd = (24 / bmv.s) ** 2;
   for (const p of places()) { if (bmv.hidden.has(p.type)) continue; const d = (p.x - w.x) ** 2 + (p.z - w.z) ** 2; if (d < bd) { bd = d; best = p; } }
-  if (best) { const t = best.b ? doorPt(best.b) : best; setWaypoint(t.x, t.z, best.name, best.type); } else setWaypoint(w.x, w.z, 'Dropped pin', 'pin');
-  bmInfo.textContent = route ? '📍 ' + gwp.name + ' · ' + Math.round(route.len) + ' m — follow the pink line' : 'Route set';
+  const at = best ? (best.b ? doorPt(best.b) : best) : w, name = best ? best.name : 'Dropped pin';
+  mapViewOpen({ x: best ? best.x : w.x, z: best ? best.z : w.z, tx: at.x, tz: at.z, name, type: best ? best.type : 'pin' });
+  bmInfo.textContent = name + ' · tap “Set route” to go, or tap another place';
 }
 bmc.addEventListener('pointerdown', e => { bmc.setPointerCapture && bmc.setPointerCapture(e.pointerId); bmv.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (bmv.ptrs.size === 1) bmv.down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false }; else { const [a, b] = [...bmv.ptrs.values()]; bmv.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: bmv.s }; if (bmv.down) bmv.down.moved = true; } });
 bmc.addEventListener('pointermove', e => {
