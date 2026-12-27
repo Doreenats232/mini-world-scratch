@@ -20,7 +20,7 @@ function mkFurn(type, g) {
       { const wm = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.26, 6), new THREE.MeshBasicMaterial({ color: 0x6cc6ff, transparent: true, opacity: 0.65 })); wm.position.set(0, 1.03, -0.55); wm.visible = false; g.add(wm); g.userData.water = wm; } break;
     case 'toilet': bx(g, 0.45, 0.4, 0.55, 0, 0.2, -0.45, 0xf4f4f4); bx(g, 0.5, 0.55, 0.2, 0, 0.65, -0.75, 0xf4f4f4); bx(g, 0.5, 0.05, 0.5, 0, 0.43, -0.42, 0xdcdcdc); break;
     case 'tub': bx(g, 1.8, 0.55, 0.9, 0, 0.275, -0.45, 0xf4f4f4); bx(g, 1.6, 0.04, 0.7, 0, 0.5, -0.45, 0x7fc8ee); break;
-    case 'fridge': bx(g, 0.9, 1.8, 0.8, 0, 0.9, -0.45, 0xdfe6ea); { const pv = new THREE.Group(); pv.position.set(-0.45, 0.9, -0.03); bx(pv, 0.9, 1.7, 0.06, 0.45, 0, 0, 0xf0f4f6); bx(pv, 0.05, 0.4, 0.06, 0.8, 0.2, 0.05, 0x999999); g.add(pv); g.userData.pivot = pv; } break;
+    case 'fridge': dagFridge(g); break;
     case 'stove': bx(g, 1.0, 0.9, 0.7, 0, 0.45, -0.5, 0x4b4f54); bx(g, 0.8, 0.5, 0.04, 0, 0.4, -0.14, 0x8a8f94); g.userData.burn = [];
       for (const [x, z] of [[-0.25, -0.35], [0.25, -0.35], [-0.25, -0.65], [0.25, -0.65]]) { const bm = new THREE.MeshBasicMaterial({ color: 0x222222 }), c = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.02, 10), bm); c.position.set(x, 0.91, z); g.add(c); g.userData.burn.push(bm); } break;
     case 'plant': { const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.22, 0.4, 10), FM(0xb5651d)); pot.position.y = 0.2; g.add(pot); const lf = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), FM(0x2f8f3f)); lf.position.y = 0.85; g.add(lf); } break;
@@ -88,7 +88,7 @@ function updateUse(dt) {
   for (const u of useables) {
     const ud = u.grp.userData;
     if (u.f === 'sink' && u.st) { u.t -= dt; if (u.t <= 0) { u.st = 0; ud.water.visible = false; } else { u.snd -= dt; if (u.snd <= 0) { u.snd = 0.28; sfxAt(u.grp.position, 'water'); } } }
-    if (u.f === 'fridge') ud.pivot.rotation.y += ((u.st ? -1.6 : 0) - ud.pivot.rotation.y) * Math.min(1, dt * 6);
+    if (u.f === 'fridge') { const k = Math.min(1, dt * 6); ud.pivot.rotation.y += ((u.st ? -1.6 : 0) - ud.pivot.rotation.y) * k; if (ud.pivot2) ud.pivot2.rotation.y += ((u.st ? 1.6 : 0) - ud.pivot2.rotation.y) * k; }
   }
 }
 

@@ -40,7 +40,8 @@ function dagPart(name, part, s, tint) {
 const DAGCARS = { sedan: ['family', 4.6, 1], sedan_sports: ['family', 4.6, 1], hatch: ['family', 4.2, 1], suv: ['suv', 4.8, 1], suv_luxury: ['suv', 4.9, 1],
   sport: ['sports', 4.5, 1], race: ['sports', 4.5, 1], taxi: ['taxi', 4.6], police: ['police', 4.7], ambulance: ['ambulance', 5.6], firetruck: ['firetruck', 6.4],
   van: ['van', 5.4, 1], delivery: ['van', 5.4, 1], delivery_flat: ['van', 5.4, 1], truck: ['lorry', 6.0, 1], truck_flat: ['lorry', 6.0, 1], garbage: ['lorry', 6.2, 1],
-  matatu: ['matatu', 5.4], bus: ['bus', 7.6], tractor: ['tractor', 5.0] };
+  matatu: ['matatu', 5.4], bus: ['bus', 7.6], tractor: ['tractor', 5.0],
+  pickup: ['pickup', 5.0, 1], towtruck: ['towtruck', 6.2], tanker: ['tanker', 6.4] };
 function mkDag(typeName, col) {
   const spec = DAGCARS[typeName]; if (!spec) return null;
   const [name, L, recolour] = spec, d = DAG[name], s = L / (d.max[2] - d.min[2]), W = (d.max[0] - d.min[0]) * s;
@@ -56,6 +57,14 @@ function mkDag(typeName, col) {
   g.add(new THREE.Mesh(new THREE.PlaneGeometry(2.6, 6).rotateX(-Math.PI / 2).translate(0, 0.05, L / 2 + 3.3), CARBEAM), new THREE.Mesh(new THREE.PlaneGeometry(W + 0.5, L + 0.5).rotateX(-Math.PI / 2).translate(0, 0.045, 0), CARSHADOW));
   CAR_TYPES[typeName] = { ...(CAR_TYPES[typeName] || CAR_TYPES.sedan), L, W, hoodL: L * 0.25 };
   return { g, body, wheels, wr: d.wr * s, hood, trunk, doors };
+}
+// his fridge, sized to the old fridge's height, with both French doors on their own hinges
+function dagFridge(g) {
+  const d = DAG.fridge, s = 1.8 / (d.max[1] - d.min[1]), off = new THREE.Vector3(-(d.min[0] + d.max[0]) / 2, -d.min[1], 0);
+  const f = new THREE.Group(); f.position.z = -0.03 - 0.86 * s; g.add(f);
+  const place = part => { const p = dagPart('fridge', part, s, null); p.position.fromArray(part === 'body' ? d.org : d.pos[part]).add(off).multiplyScalar(s); f.add(p); return p; };
+  const main = dagPart('fridge', 'body', s, null); main.position.copy(off).multiplyScalar(s); f.add(main);
+  g.userData.pivot = place('doorL'); g.userData.pivot2 = place('doorR');
 }
 // the bed, sized to the old bed's footprint (headboard at -z as before)
 function dagBed(g) {

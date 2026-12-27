@@ -27,7 +27,7 @@ const _VEH_CITY_POOL = [
   'sedan', 'sedan', 'sedan', 'sedan_sports', 'sedan_sports', 'hatch', 'hatch',
   'suv', 'suv', 'suv_luxury', 'taxi', 'taxi', 'van', 'truck', 'delivery',
   'truck_flat', 'delivery_flat', 'ambulance', 'firetruck', 'garbage', 'sport', 'race',
-  'matatu', 'matatu', 'matatu', 'bus', 'police',
+  'matatu', 'matatu', 'matatu', 'bus', 'police', 'pickup', 'towtruck', 'tanker',
 ];
 const _VEH_RICH_POOL = [
   'sedan_sports', 'sedan_sports', 'suv_luxury', 'suv_luxury', 'sport', 'race',
@@ -35,7 +35,7 @@ const _VEH_RICH_POOL = [
 ];
 const _VEH_SLUM_POOL = [
   'sedan', 'hatch', 'van', 'truck', 'truck_flat', 'delivery_flat', 'taxi',
-  'garbage', 'suv',
+  'garbage', 'suv', 'pickup', 'pickup', 'towtruck', 'tanker',
 ];
 
 function pickCarType(x, z) {

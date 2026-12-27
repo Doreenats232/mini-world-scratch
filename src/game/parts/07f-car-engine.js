@@ -9,6 +9,7 @@ const CARFEAT = {
   sedan: { bonnet: 'front', boot: 'rear', bootName: 'boot', cap: 12 }, hatch: { bonnet: 'front', boot: 'rear', bootName: 'tailgate', cap: 10 },
   suv: { bonnet: 'front', boot: 'rear', bootName: 'tailgate', cap: 20 }, suv_luxury: { bonnet: 'front', boot: 'rear', bootName: 'tailgate', cap: 22 },
   sport: { bonnet: 'rear', boot: 'front', bootName: 'front boot', cap: 3 }, van: { bonnet: 'front', boot: 'rear', bootName: 'cargo doors', cap: 30 },
+  pickup: { bonnet: 'front', boot: 'rear', bootName: 'flatbed', cap: 30, flat: true }, towtruck: { bonnet: 'front', boot: null, cap: 0 }, tanker: { bonnet: 'front', boot: null, cap: 0 },
   delivery: { bonnet: 'front', boot: 'rear', bootName: 'cargo doors', cap: 40 }, delivery_flat: { bonnet: 'front', boot: 'rear', bootName: 'flatbed', cap: 40, flat: true },
   ambulance: { bonnet: 'front', boot: 'rear', bootName: 'rear doors', cap: 25 }, firetruck: { bonnet: null, boot: 'rear', bootName: 'locker', cap: 15 },
   garbage: { bonnet: null, boot: null, cap: 0 }, truck: { bonnet: null, boot: 'rear', bootName: 'cargo doors', cap: 60 },

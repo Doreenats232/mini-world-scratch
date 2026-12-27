@@ -11,7 +11,7 @@ const CAR_TYPES = {
   suv: { L: 4.6, W: 2.0, bodyH: 0.82, cabL: 2.7, cabH: 0.7, cabZ: -0.3, hoodL: 1.0, wr: 0.46 },
   sport: { L: 4.3, W: 1.95, bodyH: 0.5, cabL: 1.5, cabH: 0.48, cabZ: -0.1, hoodL: 1.6, wr: 0.36 },
 };
-CAR_TYPES.taxi = CAR_TYPES.sedan; for (const k of ['sedan_sports','police','race']) CAR_TYPES[k] = k === 'race' ? CAR_TYPES.sport : CAR_TYPES.sedan; for (const k of ['suv_luxury','ambulance','firetruck','delivery','delivery_flat','van','truck','truck_flat','garbage','tractor']) CAR_TYPES[k] = CAR_TYPES.suv;
+CAR_TYPES.taxi = CAR_TYPES.sedan; for (const k of ['sedan_sports','police','race']) CAR_TYPES[k] = k === 'race' ? CAR_TYPES.sport : CAR_TYPES.sedan; for (const k of ['suv_luxury','ambulance','firetruck','delivery','delivery_flat','van','truck','truck_flat','garbage','tractor','pickup','towtruck','tanker']) CAR_TYPES[k] = CAR_TYPES.suv;
 function cgeo(g, x, y, z, col) {
   g.translate(x, y, z); const n = g.attributes.position.count, a = new Float32Array(n * 3), k = new THREE.Color(col);
   for (let i = 0; i < n; i++) { a[i * 3] = k.r; a[i * 3 + 1] = k.g; a[i * 3 + 2] = k.b; }

@@ -1196,7 +1196,7 @@ const CAR_TYPES = {
   suv: { L: 4.6, W: 2.0, bodyH: 0.82, cabL: 2.7, cabH: 0.7, cabZ: -0.3, hoodL: 1.0, wr: 0.46 },
   sport: { L: 4.3, W: 1.95, bodyH: 0.5, cabL: 1.5, cabH: 0.48, cabZ: -0.1, hoodL: 1.6, wr: 0.36 },
 };
-CAR_TYPES.taxi = CAR_TYPES.sedan; for (const k of ['sedan_sports','police','race']) CAR_TYPES[k] = k === 'race' ? CAR_TYPES.sport : CAR_TYPES.sedan; for (const k of ['suv_luxury','ambulance','firetruck','delivery','delivery_flat','van','truck','truck_flat','garbage','tractor']) CAR_TYPES[k] = CAR_TYPES.suv;
+CAR_TYPES.taxi = CAR_TYPES.sedan; for (const k of ['sedan_sports','police','race']) CAR_TYPES[k] = k === 'race' ? CAR_TYPES.sport : CAR_TYPES.sedan; for (const k of ['suv_luxury','ambulance','firetruck','delivery','delivery_flat','van','truck','truck_flat','garbage','tractor','pickup','towtruck','tanker']) CAR_TYPES[k] = CAR_TYPES.suv;
 function cgeo(g, x, y, z, col) {
   g.translate(x, y, z); const n = g.attributes.position.count, a = new Float32Array(n * 3), k = new THREE.Color(col);
   for (let i = 0; i < n; i++) { a[i * 3] = k.r; a[i * 3 + 1] = k.g; a[i * 3 + 2] = k.b; }
@@ -1325,7 +1325,7 @@ const _VEH_CITY_POOL = [
   'sedan', 'sedan', 'sedan', 'sedan_sports', 'sedan_sports', 'hatch', 'hatch',
   'suv', 'suv', 'suv_luxury', 'taxi', 'taxi', 'van', 'truck', 'delivery',
   'truck_flat', 'delivery_flat', 'ambulance', 'firetruck', 'garbage', 'sport', 'race',
-  'matatu', 'matatu', 'matatu', 'bus', 'police',
+  'matatu', 'matatu', 'matatu', 'bus', 'police', 'pickup', 'towtruck', 'tanker',
 ];
 const _VEH_RICH_POOL = [
   'sedan_sports', 'sedan_sports', 'suv_luxury', 'suv_luxury', 'sport', 'race',
@@ -1333,7 +1333,7 @@ const _VEH_RICH_POOL = [
 ];
 const _VEH_SLUM_POOL = [
   'sedan', 'hatch', 'van', 'truck', 'truck_flat', 'delivery_flat', 'taxi',
-  'garbage', 'suv',
+  'garbage', 'suv', 'pickup', 'pickup', 'towtruck', 'tanker',
 ];
 
 function pickCarType(x, z) {
@@ -1376,7 +1376,7 @@ function mkGlbCarModel(typeName) {
 // ---------- structured cars: hollow body with seats, sofa, dashboard, mirrors, engine bay and boot, sized for people ----------
 const CARSEE = new THREE.MeshStandardMaterial({ color: 0x9fc4dd, roughness: 0.05, metalness: 0.5, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
 const CARSPEC = { sedan: [4.6, 2.1, 1.85, 0.8], hatch: [4.1, 2.05, 1.88, 0.3], suv: [4.8, 2.2, 2.05, 0.35], sport: [4.5, 2.1, 1.72, 0.8] }; // length, width, roof height, boot
-const BIGCAR = ['ambulance', 'firetruck', 'delivery', 'delivery_flat', 'van', 'truck', 'truck_flat', 'garbage', 'matatu', 'bus'];
+const BIGCAR = ['ambulance', 'firetruck', 'delivery', 'delivery_flat', 'van', 'truck', 'truck_flat', 'garbage', 'matatu', 'bus', 'pickup', 'towtruck', 'tanker'];
 function mkStructCar(typeName, col) {
   const big = BIGCAR.includes(typeName), k = typeName === 'sport' || typeName === 'race' ? 'sport' : CARSPEC[typeName] ? typeName : big || /suv|tractor/.test(typeName) ? 'suv' : 'sedan';
   let [L, W, top] = CARSPEC[k]; if (big) { L = 5.6; top = 2.15; }
@@ -1506,7 +1506,8 @@ function dagPart(name, part, s, tint) {
 const DAGCARS = { sedan: ['family', 4.6, 1], sedan_sports: ['family', 4.6, 1], hatch: ['family', 4.2, 1], suv: ['suv', 4.8, 1], suv_luxury: ['suv', 4.9, 1],
   sport: ['sports', 4.5, 1], race: ['sports', 4.5, 1], taxi: ['taxi', 4.6], police: ['police', 4.7], ambulance: ['ambulance', 5.6], firetruck: ['firetruck', 6.4],
   van: ['van', 5.4, 1], delivery: ['van', 5.4, 1], delivery_flat: ['van', 5.4, 1], truck: ['lorry', 6.0, 1], truck_flat: ['lorry', 6.0, 1], garbage: ['lorry', 6.2, 1],
-  matatu: ['matatu', 5.4], bus: ['bus', 7.6], tractor: ['tractor', 5.0] };
+  matatu: ['matatu', 5.4], bus: ['bus', 7.6], tractor: ['tractor', 5.0],
+  pickup: ['pickup', 5.0, 1], towtruck: ['towtruck', 6.2], tanker: ['tanker', 6.4] };
 function mkDag(typeName, col) {
   const spec = DAGCARS[typeName]; if (!spec) return null;
   const [name, L, recolour] = spec, d = DAG[name], s = L / (d.max[2] - d.min[2]), W = (d.max[0] - d.min[0]) * s;
@@ -1522,6 +1523,14 @@ function mkDag(typeName, col) {
   g.add(new THREE.Mesh(new THREE.PlaneGeometry(2.6, 6).rotateX(-Math.PI / 2).translate(0, 0.05, L / 2 + 3.3), CARBEAM), new THREE.Mesh(new THREE.PlaneGeometry(W + 0.5, L + 0.5).rotateX(-Math.PI / 2).translate(0, 0.045, 0), CARSHADOW));
   CAR_TYPES[typeName] = { ...(CAR_TYPES[typeName] || CAR_TYPES.sedan), L, W, hoodL: L * 0.25 };
   return { g, body, wheels, wr: d.wr * s, hood, trunk, doors };
+}
+// his fridge, sized to the old fridge's height, with both French doors on their own hinges
+function dagFridge(g) {
+  const d = DAG.fridge, s = 1.8 / (d.max[1] - d.min[1]), off = new THREE.Vector3(-(d.min[0] + d.max[0]) / 2, -d.min[1], 0);
+  const f = new THREE.Group(); f.position.z = -0.03 - 0.86 * s; g.add(f);
+  const place = part => { const p = dagPart('fridge', part, s, null); p.position.fromArray(part === 'body' ? d.org : d.pos[part]).add(off).multiplyScalar(s); f.add(p); return p; };
+  const main = dagPart('fridge', 'body', s, null); main.position.copy(off).multiplyScalar(s); f.add(main);
+  g.userData.pivot = place('doorL'); g.userData.pivot2 = place('doorR');
 }
 // the bed, sized to the old bed's footprint (headboard at -z as before)
 function dagBed(g) {
@@ -2226,6 +2235,7 @@ const CARFEAT = {
   sedan: { bonnet: 'front', boot: 'rear', bootName: 'boot', cap: 12 }, hatch: { bonnet: 'front', boot: 'rear', bootName: 'tailgate', cap: 10 },
   suv: { bonnet: 'front', boot: 'rear', bootName: 'tailgate', cap: 20 }, suv_luxury: { bonnet: 'front', boot: 'rear', bootName: 'tailgate', cap: 22 },
   sport: { bonnet: 'rear', boot: 'front', bootName: 'front boot', cap: 3 }, van: { bonnet: 'front', boot: 'rear', bootName: 'cargo doors', cap: 30 },
+  pickup: { bonnet: 'front', boot: 'rear', bootName: 'flatbed', cap: 30, flat: true }, towtruck: { bonnet: 'front', boot: null, cap: 0 }, tanker: { bonnet: 'front', boot: null, cap: 0 },
   delivery: { bonnet: 'front', boot: 'rear', bootName: 'cargo doors', cap: 40 }, delivery_flat: { bonnet: 'front', boot: 'rear', bootName: 'flatbed', cap: 40, flat: true },
   ambulance: { bonnet: 'front', boot: 'rear', bootName: 'rear doors', cap: 25 }, firetruck: { bonnet: null, boot: 'rear', bootName: 'locker', cap: 15 },
   garbage: { bonnet: null, boot: null, cap: 0 }, truck: { bonnet: null, boot: 'rear', bootName: 'cargo doors', cap: 60 },
@@ -3164,7 +3174,7 @@ function mkFurn(type, g) {
       { const wm = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.26, 6), new THREE.MeshBasicMaterial({ color: 0x6cc6ff, transparent: true, opacity: 0.65 })); wm.position.set(0, 1.03, -0.55); wm.visible = false; g.add(wm); g.userData.water = wm; } break;
     case 'toilet': bx(g, 0.45, 0.4, 0.55, 0, 0.2, -0.45, 0xf4f4f4); bx(g, 0.5, 0.55, 0.2, 0, 0.65, -0.75, 0xf4f4f4); bx(g, 0.5, 0.05, 0.5, 0, 0.43, -0.42, 0xdcdcdc); break;
     case 'tub': bx(g, 1.8, 0.55, 0.9, 0, 0.275, -0.45, 0xf4f4f4); bx(g, 1.6, 0.04, 0.7, 0, 0.5, -0.45, 0x7fc8ee); break;
-    case 'fridge': bx(g, 0.9, 1.8, 0.8, 0, 0.9, -0.45, 0xdfe6ea); { const pv = new THREE.Group(); pv.position.set(-0.45, 0.9, -0.03); bx(pv, 0.9, 1.7, 0.06, 0.45, 0, 0, 0xf0f4f6); bx(pv, 0.05, 0.4, 0.06, 0.8, 0.2, 0.05, 0x999999); g.add(pv); g.userData.pivot = pv; } break;
+    case 'fridge': dagFridge(g); break;
     case 'stove': bx(g, 1.0, 0.9, 0.7, 0, 0.45, -0.5, 0x4b4f54); bx(g, 0.8, 0.5, 0.04, 0, 0.4, -0.14, 0x8a8f94); g.userData.burn = [];
       for (const [x, z] of [[-0.25, -0.35], [0.25, -0.35], [-0.25, -0.65], [0.25, -0.65]]) { const bm = new THREE.MeshBasicMaterial({ color: 0x222222 }), c = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.02, 10), bm); c.position.set(x, 0.91, z); g.add(c); g.userData.burn.push(bm); } break;
     case 'plant': { const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.22, 0.4, 10), FM(0xb5651d)); pot.position.y = 0.2; g.add(pot); const lf = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), FM(0x2f8f3f)); lf.position.y = 0.85; g.add(lf); } break;
@@ -3232,7 +3242,7 @@ function updateUse(dt) {
   for (const u of useables) {
     const ud = u.grp.userData;
     if (u.f === 'sink' && u.st) { u.t -= dt; if (u.t <= 0) { u.st = 0; ud.water.visible = false; } else { u.snd -= dt; if (u.snd <= 0) { u.snd = 0.28; sfxAt(u.grp.position, 'water'); } } }
-    if (u.f === 'fridge') ud.pivot.rotation.y += ((u.st ? -1.6 : 0) - ud.pivot.rotation.y) * Math.min(1, dt * 6);
+    if (u.f === 'fridge') { const k = Math.min(1, dt * 6); ud.pivot.rotation.y += ((u.st ? -1.6 : 0) - ud.pivot.rotation.y) * k; if (ud.pivot2) ud.pivot2.rotation.y += ((u.st ? 1.6 : 0) - ud.pivot2.rotation.y) * k; }
   }
 }
 

@@ -18,3 +18,4 @@
 - SIRENS/TYRES: `18bb-sirens-tyres.js`.
 - BED ANIMATION: `18hr3-bed-anim.js` (sit, swing legs in, lie back, duvet pulls up).
 - BUS: `18bc-bus-riders.js` (townspeople board, sit and get off buses and matatus).
+- Pickup, tow truck, fuel tanker and Daglas's fridge (two French doors): baked by scripts/bake-extra.cjs. Re-run it after bake-daglas.cjs, which overwrites daglas.json without them.
