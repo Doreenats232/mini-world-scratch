@@ -1,5 +1,5 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Snow land arena</title>
-<style>body{margin:0;overflow:hidden;font:14px sans-serif}#ui{position:fixed;left:10px;top:10px}button{padding:10px 14px;margin:0 6px 6px 0;border:0;border-radius:8px;background:#1b2436;color:#fff;cursor:pointer}</style></head><body><div id="ui"><button id="gate">Gate</button><button id="hall">Great hall</button><button id="hill">Hill top</button><button id="night">Day / night</button><button id="sky">Bird view</button><div id="name">WASD or arrows to walk, Space to jump, drag to look</div></div>
+<style>body{margin:0;overflow:hidden;font:14px sans-serif}#ui{position:fixed;left:10px;top:10px}button{padding:10px 14px;margin:0 6px 6px 0;border:0;border-radius:8px;background:#1b2436;color:#fff;cursor:pointer}</style></head><body><div id="ui"><button id="gate">Gate</button><button id="hall">Great hall</button><button id="hill">Hill top</button><button id="use">Open / close gate (E)</button><button id="wall">Wall top</button><button id="night">Day / night</button><button id="sky">Bird view</button><div id="name">WASD or arrows to walk, Space to jump, drag to look</div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script>
 function mergeGeometries(list) { const out = new THREE.BufferGeometry(), g = list.map(x => x.index ? x.toNonIndexed() : x); for (const n of ['position', 'normal', 'color']) { const a = []; for (const x of g) a.push(...x.attributes[n].array); out.setAttribute(n, new THREE.Float32BufferAttribute(a, 3)); } return out; }
 const CITMAT = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -72,6 +72,7 @@ function move(e, axis, d) {
   for (const b of solids.values()) {
     if (!hit(e, b)) continue;
     if (axis === 'y') { if (d <= 0) { e.pos.y = b.max.y; e.vel.y = 0; e.ground = true; } else { e.pos.y = b.min.y - e.H; e.vel.y = 0; } }
+    else if (e.ground && b.max.y - e.pos.y <= 0.65) e.pos.y = b.max.y;   // walk up a step
     else e.pos[axis] = d > 0 ? b.min[axis] - e.R : b.max[axis] + e.R;
   }
 }
@@ -80,20 +81,20 @@ function phys(e, mx, mz, dt) { e.vel.y -= GRAV * dt; move(e, 'x', mx * dt); move
 const dist2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 ren.setSize(innerWidth, innerHeight); document.body.appendChild(ren.domElement); scene.fog = new THREE.Fog(0xbcd4f0, 140, 520);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x667799, 0.85), sun = new THREE.DirectionalLight(0xfff2dd, 0.55); sun.position.set(40, 80, 60); scene.add(hemi, sun);
-const P = mkEnt(0, 1, -825, 0.4, 1.8);
+const P = mkEnt(0, 1, -806, 0.4, 1.8);
 // ---------- SNOW LAND: snowy hills you can walk over, and a castle you can go inside. Z takes you there and back ----------
 function snowH(x, z) {   // ground height; 0 outside the snow land and flat around the castle
-  const dx = x, dz = z + 900, r = Math.hypot(dx, dz); if (r > 175 || r < 55) return 0;
-  const edge = Math.min(1, (r - 55) / 30, (175 - r) / 30), road = dz > 0 ? Math.min(1, Math.max(0, (Math.abs(dx) - 6) / 14)) : 1;
-  let h = 0; for (const [hx, hz, hr, hh] of [[-105, -20, 45, 17], [100, 35, 40, 13], [30, -115, 55, 24], [-60, 95, 35, 9], [-75, -100, 40, 14], [115, -60, 38, 16], [70, 105, 32, 8]]) h += hh * Math.exp(-((dx - hx) ** 2 + (dz - hz) ** 2) / (hr * hr * 0.4));
+  const dx = x, dz = z + 900, r = Math.hypot(dx, dz); if (r > 250 || r < 108) return 0;
+  const edge = Math.min(1, (r - 108) / 30, (250 - r) / 30), road = dz > 0 ? Math.min(1, Math.max(0, (Math.abs(dx) - 6) / 14)) : 1;
+  let h = 0; for (const [hx, hz, hr, hh] of [[-165, -25, 55, 22], [160, 50, 55, 18], [30, -175, 70, 30], [-95, 150, 45, 14], [-120, -135, 50, 20], [165, -90, 48, 21], [105, 160, 45, 13]]) h += hh * Math.exp(-((dx - hx) ** 2 + (dz - hz) ** 2) / (hr * hr * 0.4));
   return h * edge * road;
 }
-const SNOW = { x: 0, z: -900, torches: [], flakes: null, back: null };
+const SNOW = { x: 0, z: -900, gates: [], flags: [], torches: [], flakes: null, back: null };
 (function buildSnow() {
   const lam = (c, extra) => new THREE.MeshLambertMaterial({ color: c, ...extra }), stone = lam(0x8d929c), dark = lam(0x5f6470), roof = lam(0x2f4a7a), wood = lam(0x6b4423), red = lam(0x9b1c2c), gold = lam(0xd9a92e), white = lam(0xf6f9ff);
   const g = new THREE.Group(); g.position.set(SNOW.x, 0, SNOW.z); scene.add(g);
   // the land
-  const geo = new THREE.PlaneGeometry(350, 350, 110, 110).rotateX(-Math.PI / 2), p = geo.attributes.position, col = [], c = new THREE.Color();
+  const geo = new THREE.PlaneGeometry(500, 500, 150, 150).rotateX(-Math.PI / 2), p = geo.attributes.position, col = [], c = new THREE.Color();
   for (let i = 0; i < p.count; i++) { const h = snowH(p.getX(i), p.getZ(i) + SNOW.z); p.setY(i, h + 0.08); c.setHex(0xeef4ff).lerp(new THREE.Color(0xb9cdee), Math.min(1, h / 24) * 0.7 + Math.random() * 0.12); col.push(c.r, c.g, c.b); }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals(); g.add(new THREE.Mesh(geo, lam(0xffffff, { vertexColors: true })));
   let n = 0;
@@ -122,9 +123,55 @@ const SNOW = { x: 0, z: -900, torches: [], flakes: null, back: null };
   for (const [x, z] of [[-15.9, -6], [-15.9, -20], [15.9, -6], [15.9, -20], [-6, -26.9], [6, -26.9], [-7.5, 36.8], [7.5, 36.8]]) {
     box(wood, x, 3, z, 0.25, 0.9, 0.25, false); const f = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.8, 7), new THREE.MeshBasicMaterial({ color: 0xffa531 })); f.position.set(x, 4.3, z); g.add(f); SNOW.torches.push({ x: SNOW.x + x, y: 4.3, z: SNOW.z + z });
   }
+  // ===== THE KINGDOM around the castle =====
+  const ice = lam(0xa9d8f0), flame = new THREE.MeshBasicMaterial({ color: 0xffa531 }), pane = new THREE.MeshBasicMaterial({ color: 0xffd477 }), iron = lam(0x30343b);
+  const shape = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+  const tower = (x, z, h) => { shape(new THREE.CylinderGeometry(4, 4.5, h, 12), stone, x, h / 2, z); solids.set('snow' + n++, new THREE.Box3(new V3(SNOW.x + x - 3.3, 0, SNOW.z + z - 3.3), new V3(SNOW.x + x + 3.3, h, SNOW.z + z + 3.3))); shape(new THREE.ConeGeometry(5.2, 7, 12), roof, x, h + 3.5, z); shape(new THREE.ConeGeometry(1.9, 2.6, 12), white, x, h + 5.9, z); box(pane, x, h - 4, z + 4.05, 0.8, 1.6, 0.2, false); box(iron, x, h + 7, z, 0.12, 3, 0.12, false); SNOW.flags.push(box(red, x + 1.1, h + 8.8, z, 2, 1.1, 0.06, false)); };
+  // outer city wall
+  box(stone, 0, 0, -80, 160, 9, 3); box(stone, -80, 0, 0, 3, 9, 160); box(stone, 80, 0, 0, 3, 9, 160); box(stone, -44.5, 0, 80, 71, 9, 3); box(stone, 44.5, 0, 80, 71, 9, 3); box(stone, 0, 8, 80, 18, 3, 3);
+  for (const [a, b, c2, d] of [[-80, -81.2, 80, -81.2], [-81.2, -80, -81.2, 80], [81.2, -80, 81.2, 80], [-80, 81.2, 80, 81.2]]) teeth(a, b, c2, d, 9);
+  for (const [x, z] of [[-80, -80], [80, -80], [-80, 80], [80, 80], [-11.5, 80], [11.5, 80], [0, -80], [-80, 0], [80, 0]]) tower(x, z, 15);
+  // stairs: a run of steps from (x, z) going toward -z up to height `top`
+  const stairs = (x, z, top, w, mat) => { for (let i = 0; i < top / 0.5; i++) box(mat, x, 0, z - i * 0.8, w, (i + 1) * 0.5, 0.82); box(mat, x, top - 0.4, z - top * 1.6 - 1, w, 0.4, 2.8); };
+  for (const x of [-31.9, 31.9]) stairs(x, 22, 10, 3.2, dark);    // up to the castle walls
+  for (const x of [-77, 77]) stairs(x, 40, 9, 3, stone);          // up to the city walls
+  // great hall gallery, with stairs and a rail
+  for (const x of [-14.6, 14.6]) { stairs(x, 0.4, 5, 3.2, wood); box(wood, x, 4.6, -18, 3.2, 0.4, 19.4); box(gold, x - Math.sign(x) * 1.55, 6, -18, 0.15, 0.15, 19.4, false); for (let z = -9; z > -28; z -= 2.4) box(wood, x - Math.sign(x) * 1.55, 5, z, 0.15, 1, 0.15, false); }
+  // chandeliers, fireplace, weapon racks and windows in the hall
+  for (const z of [-7, -19]) { box(iron, 0, 9, z, 0.1, 3, 0.1, false); shape(new THREE.TorusGeometry(1.5, 0.1, 6, 18).rotateX(Math.PI / 2), gold, 0, 9, z); for (let i = 0; i < 6; i++) shape(new THREE.ConeGeometry(0.14, 0.4, 6), flame, Math.cos(i) * 1.5, 9.3, z + Math.sin(i) * 1.5); SNOW.torches.push({ x: SNOW.x, y: 8.6, z: SNOW.z + z }); }
+  box(stone, 8, 0, -26.6, 4, 3, 1.2, false); box(iron, 8, 0.3, -26, 2.6, 1.8, 0.2, false); shape(new THREE.ConeGeometry(0.8, 1.4, 7), flame, 8, 1, -25.8); SNOW.torches.push({ x: SNOW.x + 8, y: 1.5, z: SNOW.z - 25 });
+  for (let z = -6; z > -28; z -= 7) for (const x of [-16.15, 16.15]) box(pane, x, 7, z, 0.1, 2.6, 1.2, false);
+  for (const x of [-12, -6, 6, 12]) { box(pane, x, 7, 2.85, 1.4, 2.6, 0.1, false); box(dark, x, 8.3, 2.95, 0.15, 0.1, 0.1, false); }
+  // village houses you can walk into: face 1 = door toward +x, -1 = toward -x
+  const house = (x, z, face, tint) => { const wall = lam(tint); box(wall, x - face * 4, 0, z, 0.4, 4, 8); box(wall, x, 0, z - 4, 8, 4, 0.4); box(wall, x, 0, z + 4, 8, 4, 0.4); box(wall, x + face * 4, 0, z - 2.7, 0.4, 4, 2.6); box(wall, x + face * 4, 0, z + 2.7, 0.4, 4, 2.6); box(wall, x + face * 4, 3, z, 0.4, 1, 2.8);
+    const r = shape(new THREE.ConeGeometry(6.4, 3.4, 4).rotateY(Math.PI / 4), roof, x, 5.7, z), cap = shape(new THREE.ConeGeometry(2.6, 1.4, 4).rotateY(Math.PI / 4), white, x, 6.75, z);
+    box(dark, x - 2, 4, z - 2, 0.9, 3.2, 0.9, false); box(white, x - 2, 7.2, z - 2, 1.1, 0.2, 1.1, false);
+    for (const s2 of [-1, 1]) box(pane, x, 1.6, z + s2 * 4.22, 1.6, 1.2, 0.05, false);
+    box(wood, x - face * 2.6, 0, z - 2.2, 1.8, 0.55, 3); box(red, x - face * 2.6, 0.55, z - 2.2, 1.7, 0.15, 2.2, false); box(wood, x - face * 2, 0, z + 2.3, 1.6, 0.9, 1.6); };
+  const tints = [0xb98a5e, 0xa66a4f, 0xc9b08a, 0x8f7b6a];
+  let i = 0; for (const z of [-60, -38, -16, 8, 56]) for (const [x, face] of [[-62, 1], [62, -1]]) house(x, z, face, tints[i++ % 4]);
+  for (const x of [-30, 0, 30]) house(x, -62, 1, tints[i++ % 4]);
+  // cobbled roads, market, well, frozen pond, lamps, barrels, snowmen
+  box(dark, 0, 0.09, 58, 10, 0.03, 44, false); box(dark, 0, 0.09, 50, 100, 0.02, 6, false);
+  for (const [x, c2] of [[-32, red], [-22, roof], [22, gold], [32, red]]) { box(wood, x, 0, 60, 5, 1, 2); for (const s2 of [-2.3, 2.3]) box(wood, x + s2, 0, 60, 0.2, 3, 0.2, false); box(c2, x, 3, 60, 5.6, 0.3, 3, false); for (let k = -2; k <= 2; k++) shape(new THREE.SphereGeometry(0.3, 8, 6), k % 2 ? red : gold, x + k * 0.8, 1.3, 60); }
+  shape(new THREE.CylinderGeometry(2, 2, 1.2, 14, 1, true), lam(0x8d929c, { side: THREE.DoubleSide }), 46, 0.6, 30); shape(new THREE.CircleGeometry(1.95, 14).rotateX(-Math.PI / 2), ice, 46, 0.9, 30); for (const s2 of [-2, 2]) box(wood, 46 + s2, 0, 30, 0.25, 3.4, 0.25); shape(new THREE.ConeGeometry(2.8, 1.4, 4), roof, 46, 4, 30);
+  shape(new THREE.CircleGeometry(11, 32).rotateX(-Math.PI / 2), ice, -52, 0.14, 40);
+  for (const z of [44, 56, 68]) for (const x of [-6, 6]) { box(iron, x, 0, z, 0.25, 3.6, 0.25); shape(new THREE.SphereGeometry(0.4, 8, 6), pane, x, 3.9, z); SNOW.torches.push({ x: SNOW.x + x, y: 3.9, z: SNOW.z + z }); }
+  for (const [x, z] of [[-18, 44], [-19.5, 45], [40, 58], [52, -30], [-48, -28]]) shape(new THREE.CylinderGeometry(0.7, 0.7, 1.4, 10), wood, x, 0.7, z);
+  for (const [x, z] of [[18, 44], [-45, 62], [50, 62]]) { for (const [r, y] of [[1, 0.9], [0.7, 2.2], [0.45, 3.2]]) shape(new THREE.SphereGeometry(r, 12, 9), white, x, y, z); shape(new THREE.ConeGeometry(0.1, 0.6, 6).rotateX(Math.PI / 2), lam(0xff7f11), x, 3.2, z + 0.65); box(iron, x, 3.55, z, 0.6, 0.4, 0.6, false); }
+  // gates: two studded wooden leaves and an iron portcullis
+  const gate = (z, w, h) => { const G = { x: SNOW.x, z: SNOW.z + z, open: false, k: 0, leaves: [], port: new THREE.Group(), id: 'gate' + z };
+    for (const s2 of [-1, 1]) { const pv = new THREE.Group(); pv.position.set(s2 * w / 2, 0, z); g.add(pv); const add = (mat, x, y, z2, a, b, c2) => { const m = new THREE.Mesh(new THREE.BoxGeometry(a, b, c2), mat); m.position.set(x, y, z2); pv.add(m); };
+      add(wood, -s2 * w / 4, h / 2, 0, w / 2 - 0.05, h, 0.45); for (const y of [1, h / 2, h - 1]) add(iron, -s2 * w / 4, y, 0, w / 2 - 0.1, 0.3, 0.55); add(gold, -s2 * (w / 2 - 0.6), h / 2 - 0.6, 0, 0.25, 0.25, 0.75); G.leaves.push({ pv, s: s2 }); }
+    for (let x = -w / 2 + 0.6; x < w / 2; x += 1) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, h, 0.16), iron); m.position.set(x, h / 2, 0); G.port.add(m); }
+    for (let y = 1; y < h; y += 1.4) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, 0.14), iron); m.position.set(0, y, 0); G.port.add(m); }
+    G.port.position.set(0, 0, z + 0.7); g.add(G.port); G.box = new THREE.Box3(new V3(SNOW.x - w / 2, 0, SNOW.z + z - 0.3), new V3(SNOW.x + w / 2, h, SNOW.z + z + 0.9)); solids.set(G.id, G.box); SNOW.gates.push(G); };
+  gate(80, 18, 8); gate(35, 12, 7); gate(2, 8, 6);
+  // guards at the gates
+  for (const [x, z] of [[-11, 86], [11, 86], [-8, 41], [8, 41]]) { const G = mkCitizenModel({ skin: SKINS[3], hair: HAIRS[0], shirt: 0x1b2a49, pants: 0x14213d, hat: 0x8a8f99, vest: 0x9b1c2c }); G.g.position.set(x, 0, z); g.add(G.g); const sp = new THREE.Mesh(new THREE.BoxGeometry(0.1, 3, 0.1), wood); sp.position.set(0.55, 1.5, 0.2); G.g.add(sp); }
   // snowy pine trees on the slopes
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.45, 2, 6), wood, 160), leaf = new THREE.InstancedMesh(new THREE.ConeGeometry(2.2, 5, 8), lam(0x2e5b47), 160), top = new THREE.InstancedMesh(new THREE.ConeGeometry(1.1, 2.2, 8), white, 160), m4 = new THREE.Matrix4();
-  for (let i = 0; i < 160;) { const a = Math.random() * 6.283, r = 58 + Math.random() * 110, x = Math.cos(a) * r, z = Math.sin(a) * r; if (z > 0 && Math.abs(x) < 14) continue; const y = snowH(x, z + SNOW.z); trunk.setMatrixAt(i, m4.makeTranslation(x, y + 1, z)); leaf.setMatrixAt(i, m4.makeTranslation(x, y + 4, z)); top.setMatrixAt(i, m4.makeTranslation(x, y + 5.7, z)); i++; }
+  for (let i = 0; i < 160;) { const a = Math.random() * 6.283, r = 112 + Math.random() * 130, x = Math.cos(a) * r, z = Math.sin(a) * r; if (z > 0 && Math.abs(x) < 14) continue; const y = snowH(x, z + SNOW.z); trunk.setMatrixAt(i, m4.makeTranslation(x, y + 1, z)); leaf.setMatrixAt(i, m4.makeTranslation(x, y + 4, z)); top.setMatrixAt(i, m4.makeTranslation(x, y + 5.7, z)); i++; }
   g.add(trunk, leaf, top);
   // falling snow that stays around you
   const f = new Float32Array(1500 * 3); for (let i = 0; i < f.length; i += 3) { f[i] = Math.random() * 60 - 30; f[i + 1] = Math.random() * 25; f[i + 2] = Math.random() * 60 - 30; }
@@ -144,16 +191,23 @@ function time() { const c = night ? 0x0d1730 : 0xbcd4f0; ren.setClearColor(c); s
 time();
 const go = (x, y, z) => { P.pos.set(x, y, z); P.vel.set(0, 0, 0); bird = false; yaw = 0; };
 const $ = id => document.getElementById(id);
-$('gate').onclick = () => go(0, 1, -840); $('hall').onclick = () => go(0, 1, -897); $('hill').onclick = () => go(30, 30, -1015);
+$('gate').onclick = () => go(0, 1, -806); $('hall').onclick = () => go(0, 1, -897); $('hill').onclick = () => go(30, 40, -1075);
+$('use').onclick = toggleGate; $('wall').onclick = () => go(-35, 11, -895);
 $('night').onclick = () => { night = !night; time(); }; $('sky').onclick = () => bird = !bird;
-onkeydown = e => { keys[e.code] = 1; if (e.code === 'Space') e.preventDefault(); }; onkeyup = e => keys[e.code] = 0;
+onkeydown = e => { if (e.code === 'KeyE' && !e.repeat) toggleGate(); keys[e.code] = 1; if (e.code === 'Space') e.preventDefault(); }; onkeyup = e => keys[e.code] = 0;
 ren.domElement.style.touchAction = 'none';
 ren.domElement.onpointerdown = e => drag = [e.clientX, e.clientY]; onpointerup = () => drag = null;
 onpointermove = e => { if (!drag) return; yaw -= (e.clientX - drag[0]) * 0.006; pit = Math.max(-0.1, Math.min(1.3, pit + (e.clientY - drag[1]) * 0.004)); drag = [e.clientX, e.clientY]; };
 onresize = () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); ren.setSize(innerWidth, innerHeight); };
 // hold buttons for touch screens
 for (const [label, code] of [['▲', 'KeyW'], ['▼', 'KeyS'], ['◀', 'KeyA'], ['▶', 'KeyD']]) { const b = document.createElement('button'); b.textContent = label; b.onpointerdown = () => keys[code] = 1; b.onpointerup = b.onpointerleave = () => keys[code] = 0; $('ui').appendChild(b); }
+const nearGate = () => SNOW.gates.reduce((a, b) => Math.hypot(P.pos.x - a.x, P.pos.z - a.z) < Math.hypot(P.pos.x - b.x, P.pos.z - b.z) ? a : b);
+function toggleGate() { const G = nearGate(); if (P.pos.z - G.z > -0.6 && P.pos.z - G.z < 1.1 && Math.abs(P.pos.x - G.x) < 9) return; G.open = !G.open; }
+function gates(dt) { for (const G of SNOW.gates) { G.k = Math.max(0, Math.min(1, G.k + (G.open ? dt : -dt) * 0.6)); const lift = Math.min(1, G.k * 2), swing = Math.max(0, G.k * 2 - 1);
+    G.port.position.y = lift * (G.box.max.y - 0.5); for (const L of G.leaves) L.pv.rotation.y = L.s * swing * 1.7; if (G.k > 0.95) solids.delete(G.id); else solids.set(G.id, G.box); }
+  const t = performance.now() / 300; SNOW.flags.forEach((f, i) => f.rotation.y = Math.sin(t + i) * 0.35); }
 function step(dt) {
+  gates(dt);
   const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   const mx = -Math.sin(yaw) * f + Math.cos(yaw) * s, mz = -Math.cos(yaw) * f - Math.sin(yaw) * s, L = Math.hypot(mx, mz), sp = L ? 9 / L : 0;
   if (keys.Space && P.ground) P.vel.y = 10;
@@ -162,7 +216,7 @@ function step(dt) {
   M.g.position.copy(P.pos); M.g.rotation.y = face; snowTick(dt);
 }
 let last = 0; (function loop(now) { requestAnimationFrame(loop); step(Math.min(0.033, (now - last) / 1000 || 0)); last = now;
-  if (bird) { cam.position.set(120, 140, -760); cam.lookAt(0, 0, -900); }
-  else { const d = 9, t = P.pos.clone(); t.y += 1.8; cam.position.set(t.x + Math.sin(yaw) * Math.cos(pit) * d, t.y + Math.sin(pit) * d, t.z + Math.cos(yaw) * Math.cos(pit) * d); cam.position.y = Math.max(cam.position.y, snowH(cam.position.x, cam.position.z) + 0.6); cam.lookAt(t); }
+  if (bird) { cam.position.set(170, 200, -700); cam.lookAt(0, 0, -900); }
+  else { const d = 9, t = P.pos.clone(); t.y += 1.8; cam.position.set(t.x + Math.sin(yaw) * Math.cos(pit) * d, t.y + Math.sin(pit) * d, t.z + Math.cos(yaw) * Math.cos(pit) * d); const ray = new THREE.Ray(t, cam.position.clone().sub(t).normalize()), hp = new V3(); let near = d; for (const b of solids.values()) if (ray.intersectBox(b, hp)) near = Math.min(near, hp.distanceTo(t) - 0.3); cam.position.copy(ray.at(Math.max(1.2, near), new V3())); cam.position.y = Math.max(cam.position.y, snowH(cam.position.x, cam.position.z) + 0.6); cam.lookAt(t); }
   ren.render(scene, cam); })(0);
 </script></body></html>
