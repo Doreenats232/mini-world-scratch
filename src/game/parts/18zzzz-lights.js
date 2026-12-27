@@ -24,6 +24,7 @@ function nightLightsTick(dt) {
   lightPlace(NIGHTL.street, st, 30 * n);
   const rm = [];
   for (const u of useables) if (u.f === 'lamp' && !u.st && u.grp.parent) { u.grp.getWorldPosition(_lw); const d = near(_lw.x, _lw.z); if (d < 1600) rm.push({ x: _lw.x, y: _lw.y + 1.8, z: _lw.z, d }); }
+  for (const t of SNOW.torches) { const d = near(t.x, t.z); if (d < 1600) rm.push({ x: t.x, y: t.y, z: t.z, d }); }
   lightPlace(NIGHTL.room, rm, 11 * n);
 }
 MW.nightLights = NIGHTL;
