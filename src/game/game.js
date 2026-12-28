@@ -1678,7 +1678,7 @@ function driveBike(dt) {
   c.mesh.position.copy(c.pos); c.mesh.rotation.y = c.h; animCar(c, dt, steer, thr);
   c.body.rotation.z = -c.steerV * Math.min(1, Math.abs(c.speed) / 8) * 0.35; c.body.rotation.x = 0;
   c.rider.rotation.x = Math.min(0.25, c.speed * 0.02);
-  for (const q of citizens) if (!q.hidden && !q.dead && q.downT <= 0 && c.speed > 5 && dist2(q.pos, c.pos) < 1.3) { q.downT = 1.5; q.kv = new V3(Math.sin(c.h) * 5, 0, Math.cos(c.h) * 5); citizenSay(q, pick(['Watch it!', 'Hey!', 'Ouch!'])); crime(1, 'assault', 'assault', 2); c.speed *= 0.5; }
+  for (const q of citizens) if (!q.hidden && !q.dead && !isKid(q) && q.downT <= 0 && c.speed > 5 && dist2(q.pos, c.pos) < 1.3) { hurtCitizen(q, c.speed * 5, c.pos.x, c.pos.z); q.downT = Math.max(q.downT, 1.5); q.kv = new V3(Math.sin(c.h) * 5, 0, Math.cos(c.h) * 5); citizenSay(q, pick(['Watch it!', 'Hey!', 'Ouch!'])); crime(1, 'assault', 'assault', 2); c.speed *= 0.5; }
   if (c.speed > 6) for (const e of [...enemies, ...cops]) if (!e.dead && dist2(e.pos, c.pos) < 1.5) damageEnemy(e, 40);
   P.pos.copy(c.pos);
   cam.position.set(c.pos.x - Math.sin(c.h) * 5, 2.6, c.pos.z - Math.cos(c.h) * 5); cam.lookAt(c.pos.x, 1.1, c.pos.z);
@@ -2979,7 +2979,8 @@ function shoot() {
     { const bh = blockRay(gun.ray.origin, gun.ray.direction, h ? h.distance : gun.far); if (bh) h = bh; }
     const ch = gun.intersectObjects(cars.flatMap(c => [c.body, ...c.wheels.map(w => w.pivot)]), true)[0]; let tireHit = null;
     if (ch && (!h || ch.distance < h.distance)) { h = ch; let o = ch.object; while (o && !o.userData.car && !o.userData.wheelOf) o = o.parent; if (o && o.userData.wheelOf) { tireHit = o.userData.wheelOf; carHit = tireHit.c; } else carHit = o && o.userData.car; }
-    if (tireHit) { popTire(tireHit.c, tireHit.w, true); damageCar(carHit, 3, true); } else if (carHit) { carShot(carHit, h, gun.ray.direction); damageCar(carHit, (sg ? 6 : 12) * dm, true); }
+    if (shotCitizen(h ? h.distance : gun.far)) { } else if (tireHit) { popTire(tireHit.c, tireHit.w, true); damageCar(carHit, 3, true); } else if (carHit) { carShot(carHit, h, gun.ray.direction); damageCar(carHit, (sg ? 6 : 12) * dm, true); }
+    const who = shotCitizen(gun.far); if (who && (!h || who.distance < h.distance)) { h = who; hurtCitizen(who.c, (sg ? 14 : 40) * dm, P.pos.x, P.pos.z); if (who.c.hp > 0) crime(1, 'shot at someone', 'assault', 3); }
     tracer(h ? h.point : gun.ray.at(gun.far, new V3()));
     if (h) spark(h.point, h.object.userData.enemy ? 0xff6a3d : 0xffe9a0);
     if (h && h.object.userData.enemy) damageEnemy(h.object.userData.enemy, (h.object.userData.head ? (sg ? 28 : 60) : (sg ? 14 : 25)) * dm);
@@ -3759,7 +3760,7 @@ function shoveNear() {
   const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
   for (const c of citizens) {
     if (c.hidden || c.dead || c.downT > 0) continue; const dx = c.pos.x - P.pos.x, dz = c.pos.z - P.pos.z, d = Math.hypot(dx, dz) || 1;
-    if (d < 2.8 && (dx * fx + dz * fz) / d > 0.2) { c.downT = 1.8; c.fleeT = 0; c.sit = false; c.faceT = 0; c.returning = false; c.kv = new V3(dx / d * 6, 0, dz / d * 6); citizenSay(c, pick(['Hey!', 'Ow!', 'What was that for?!', 'Police!'])); if (c.job !== 'thief') crime(1, 'assault', 'assault', 2); spark(new V3(c.pos.x, 1.4, c.pos.z), 0xffffff); }
+    if (d < 2.8 && (dx * fx + dz * fz) / d > 0.2 && !isKid(c)) { c.hp = (c.hp === undefined ? 100 : c.hp) - 20; c.healT = 20; if (c.hp <= 0) { hurtCitizen(c, 0, P.pos.x, P.pos.z); continue; } c.downT = 1.8; c.fleeT = 0; c.sit = false; c.faceT = 0; c.returning = false; c.kv = new V3(dx / d * 6, 0, dz / d * 6); citizenSay(c, pick(['Hey!', 'Ow!', 'What was that for?!', 'Police!'])); if (c.job !== 'thief') crime(1, 'assault', 'assault', 2); spark(new V3(c.pos.x, 1.4, c.pos.z), 0xffffff); }
   }
 }
 function roadSpot() {
@@ -4059,6 +4060,37 @@ function busTick(dt) {
 }
 const _busTraffic = updateTraffic;
 updateTraffic = function (dt) { _busTraffic(dt); busTick(dt); };
+
+// ---------- the player can hurt townspeople: punches, bullets and cars wear their health down. Children are never harmed. ----------
+const isKid = c => c.job === 'kid' || !!(c.fam && c.fam.kid);
+function hurtCitizen(c, n, fromX, fromZ) {
+  if (!c || c.dead || c.hidden || isKid(c)) return;
+  c.hp = (c.hp === undefined ? 100 : c.hp) - n; c.sit = false; c.returning = false; c.faceT = 0; c.healT = 20;
+  const dx = c.pos.x - fromX, dz = c.pos.z - fromZ, d = Math.hypot(dx, dz) || 1;
+  spark(new V3(c.pos.x, 1.3, c.pos.z), 0xffffff);
+  if (c.hp <= 0) {                                        // knocked out cold; they come round later
+    c.hp = 0; if (!c.ko) { c.ko = true; crime(2, 'knocked someone out', 'assault', 3); } c.downT = 30; c.fleeT = 0; c.kv = new V3(dx / d * 4, 0, dz / d * 4); return;
+  }
+  if (n >= 30 || c.hp < 40) { c.downT = Math.max(c.downT || 0, 2.5); c.kv = new V3(dx / d * 4, 0, dz / d * 4); citizenSay(c, pick(['Aaah!', 'Help me!', 'Please stop!'])); }
+  c.fleeT = 8; c.from.set(fromX, 0, fromZ);
+}
+// a bullet: the nearest adult it reaches before anything else
+function shotCitizen(maxDist) {
+  const near = citizens.filter(c => !c.hidden && !c.dead && !c.ko && !isKid(c) && dist2(c.pos, P.pos) < maxDist + 2);
+  for (const c of near) c.g.updateMatrixWorld(true);
+  const hit = gun.intersectObjects(near.map(c => c.g), true)[0]; if (!hit) return null;
+  let o = hit.object; while (o && !near.some(c => c.g === o)) o = o.parent;
+  return o ? { c: near.find(c => c.g === o), distance: hit.distance, point: hit.point, object: hit.object } : null;
+}
+function healTick(dt) {
+  for (const c of citizens) {
+    if (c.hp === undefined || c.hp >= 100) continue;
+    if (c.ko && c.downT <= 0.1) { c.ko = false; c.hp = 40; citizenSay(c, pick(['Ugh... my head.', 'What happened?'])); }
+    else if (!c.ko) { if (c.healT > 0) c.healT -= dt; else c.hp = Math.min(100, c.hp + 5 * dt); }
+  }
+}
+const _healTraffic = updateTraffic;
+updateTraffic = function (dt) { _healTraffic(dt); healTick(dt); };
 
 // ---- life at the institutions: school day (class / break / home time), gates, guards, students, staff ----
 const INST_JOBS = { school: ['kid', 6], university: ['student', 6], company: ['suit', 3], nasa: ['suit', 4], mall: ['suit', 0], police: ['suit', 0], bank: ['suit', 0], prison: ['suit', 0], myhome: ['suit', 0], market: ['suit', 0], diner: ['suit', 0] };

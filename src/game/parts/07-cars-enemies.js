@@ -46,7 +46,7 @@ function driveBike(dt) {
   c.mesh.position.copy(c.pos); c.mesh.rotation.y = c.h; animCar(c, dt, steer, thr);
   c.body.rotation.z = -c.steerV * Math.min(1, Math.abs(c.speed) / 8) * 0.35; c.body.rotation.x = 0;
   c.rider.rotation.x = Math.min(0.25, c.speed * 0.02);
-  for (const q of citizens) if (!q.hidden && !q.dead && q.downT <= 0 && c.speed > 5 && dist2(q.pos, c.pos) < 1.3) { q.downT = 1.5; q.kv = new V3(Math.sin(c.h) * 5, 0, Math.cos(c.h) * 5); citizenSay(q, pick(['Watch it!', 'Hey!', 'Ouch!'])); crime(1, 'assault', 'assault', 2); c.speed *= 0.5; }
+  for (const q of citizens) if (!q.hidden && !q.dead && !isKid(q) && q.downT <= 0 && c.speed > 5 && dist2(q.pos, c.pos) < 1.3) { hurtCitizen(q, c.speed * 5, c.pos.x, c.pos.z); q.downT = Math.max(q.downT, 1.5); q.kv = new V3(Math.sin(c.h) * 5, 0, Math.cos(c.h) * 5); citizenSay(q, pick(['Watch it!', 'Hey!', 'Ouch!'])); crime(1, 'assault', 'assault', 2); c.speed *= 0.5; }
   if (c.speed > 6) for (const e of [...enemies, ...cops]) if (!e.dead && dist2(e.pos, c.pos) < 1.5) damageEnemy(e, 40);
   P.pos.copy(c.pos);
   cam.position.set(c.pos.x - Math.sin(c.h) * 5, 2.6, c.pos.z - Math.cos(c.h) * 5); cam.lookAt(c.pos.x, 1.1, c.pos.z);

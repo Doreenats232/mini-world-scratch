@@ -109,7 +109,7 @@ function shoveNear() {
   const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
   for (const c of citizens) {
     if (c.hidden || c.dead || c.downT > 0) continue; const dx = c.pos.x - P.pos.x, dz = c.pos.z - P.pos.z, d = Math.hypot(dx, dz) || 1;
-    if (d < 2.8 && (dx * fx + dz * fz) / d > 0.2) { c.downT = 1.8; c.fleeT = 0; c.sit = false; c.faceT = 0; c.returning = false; c.kv = new V3(dx / d * 6, 0, dz / d * 6); citizenSay(c, pick(['Hey!', 'Ow!', 'What was that for?!', 'Police!'])); if (c.job !== 'thief') crime(1, 'assault', 'assault', 2); spark(new V3(c.pos.x, 1.4, c.pos.z), 0xffffff); }
+    if (d < 2.8 && (dx * fx + dz * fz) / d > 0.2 && !isKid(c)) { c.hp = (c.hp === undefined ? 100 : c.hp) - 20; c.healT = 20; if (c.hp <= 0) { hurtCitizen(c, 0, P.pos.x, P.pos.z); continue; } c.downT = 1.8; c.fleeT = 0; c.sit = false; c.faceT = 0; c.returning = false; c.kv = new V3(dx / d * 6, 0, dz / d * 6); citizenSay(c, pick(['Hey!', 'Ow!', 'What was that for?!', 'Police!'])); if (c.job !== 'thief') crime(1, 'assault', 'assault', 2); spark(new V3(c.pos.x, 1.4, c.pos.z), 0xffffff); }
   }
 }
 function roadSpot() {

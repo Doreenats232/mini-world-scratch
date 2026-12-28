@@ -27,7 +27,8 @@ function shoot() {
     { const bh = blockRay(gun.ray.origin, gun.ray.direction, h ? h.distance : gun.far); if (bh) h = bh; }
     const ch = gun.intersectObjects(cars.flatMap(c => [c.body, ...c.wheels.map(w => w.pivot)]), true)[0]; let tireHit = null;
     if (ch && (!h || ch.distance < h.distance)) { h = ch; let o = ch.object; while (o && !o.userData.car && !o.userData.wheelOf) o = o.parent; if (o && o.userData.wheelOf) { tireHit = o.userData.wheelOf; carHit = tireHit.c; } else carHit = o && o.userData.car; }
-    if (tireHit) { popTire(tireHit.c, tireHit.w, true); damageCar(carHit, 3, true); } else if (carHit) { carShot(carHit, h, gun.ray.direction); damageCar(carHit, (sg ? 6 : 12) * dm, true); }
+    if (shotCitizen(h ? h.distance : gun.far)) { } else if (tireHit) { popTire(tireHit.c, tireHit.w, true); damageCar(carHit, 3, true); } else if (carHit) { carShot(carHit, h, gun.ray.direction); damageCar(carHit, (sg ? 6 : 12) * dm, true); }
+    const who = shotCitizen(gun.far); if (who && (!h || who.distance < h.distance)) { h = who; hurtCitizen(who.c, (sg ? 14 : 40) * dm, P.pos.x, P.pos.z); if (who.c.hp > 0) crime(1, 'shot at someone', 'assault', 3); }
     tracer(h ? h.point : gun.ray.at(gun.far, new V3()));
     if (h) spark(h.point, h.object.userData.enemy ? 0xff6a3d : 0xffe9a0);
     if (h && h.object.userData.enemy) damageEnemy(h.object.userData.enemy, (h.object.userData.head ? (sg ? 28 : 60) : (sg ? 14 : 25)) * dm);

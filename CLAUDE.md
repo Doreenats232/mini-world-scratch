@@ -21,3 +21,4 @@
 - Pickup, tow truck, fuel tanker and Daglas's fridge (two French doors): baked by scripts/bake-extra.cjs. Re-run it after bake-daglas.cjs, which overwrites daglas.json without them.
 - DRIVERS: `18ec2-drivers.js` (driver sits at the wheel; player shown in third person).
 - CAR ENTRY: `18hr4-car-entry.js` replaces the older walk-in choreography for his cars; cars are 1.25x (`DAG_BIG`).
+- HURTING PEOPLE: `18bd-hurt-people.js` (adults only; knocked out, never killed; children are never harmed).
