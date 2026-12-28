@@ -1,5 +1,5 @@
 // ---------- the approved car-entry moves: open the door, one leg over the sill, duck, sit, bring the other leg in, shut it ----------
-const dagEntry = c => !!(pmod && !c.bike && DAGCARS[c.type] && pmod.root.getObjectByName('mixamorigLeftUpLeg'));
+const dagEntry = c => !!(pmod && !c.bike && DAGCARS[c.type] && c.doors && c.doors.some(o => o.sx < 0) && pmod.root.getObjectByName('mixamorigLeftUpLeg'));
 function dagSteps(c) {          // written as distance out from the car's middle, along the driver's side
   const d = carDims(c), T = CAR_TYPES[c.type], k = T.W / 2.3, W = T.W / 2, door = c.doors.find(o => o.sx < 0);
   const sx = -d.seatX + 0.02, sz = d.seatZ + 0.24 * k, h = door.pivot.position.z - 0.42 * k, sit = d.eyeY - 0.93, stand = pmod.hipH || 1;
