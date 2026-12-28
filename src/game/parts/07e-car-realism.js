@@ -115,6 +115,7 @@ function carDetachPmod() { if (pmod && pmod.root.parent !== scene) { pmod.root.p
 
 // ----- getting IN: walk to the door, bend, pull it open, step in, sit, pull it shut -----
 function carEnterStep(e, dt) {
+  if (dagEntry(e.c)) return dagEnterStep(e, dt);
   const c = e.c, dm = carDims(c); ensureCockpit(c); doorInfo(c);
   const stand = d => carGround(c, dm.sideX + d, dm.seatZ + 0.02), seat = seatLocal(c), OPEN = 1.05;
   if (!e.k) e.k = { sit: 0, lean: 0, grip: 0, reach: null };
@@ -149,6 +150,7 @@ function startLeave(c) {
   carDims(c); ensureCockpit(c); doorInfo(c); leaving = { c, t: 0, ph: 0, k: { sit: 1, lean: 0, grip: 1, reach: null }, lp: seatLocal(c), ly: 0, face: null }; c.hold = 1;
 }
 function updateLeave(dt) {
+  if (dagEntry(leaving.c)) return dagLeaveStep(leaving, dt);
   const l = leaving, c = l.c, dm = carDims(c), seat = seatLocal(c), OPEN = 1.05; l.t += dt;
   if (c.dead && l.ph < 2) { l.ph = 2; l.t = 0; }
   if (l.ph === 0) {                                          // open the door from the inside

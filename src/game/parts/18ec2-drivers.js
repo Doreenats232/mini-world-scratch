@@ -5,7 +5,7 @@ const _dimsBase = carDims;
 carDims = function (c) {
   const d = _dimsBase(c), spec = DAGCARS[c.type], eye = spec && DAG_EYE[spec[0]];
   if (eye && !d.dag) {
-    const m = DAG[spec[0]], s = spec[1] / (m.max[2] - m.min[2]);
+    const m = DAG[spec[0]], s = spec[1] * DAG_BIG / (m.max[2] - m.min[2]);
     d.seatX = (eye[0] - (m.min[0] + m.max[0]) / 2) * s; d.eyeY = (eye[1] - m.min[1]) * s; d.seatZ = (eye[2] - (m.min[2] + m.max[2]) / 2) * s + 0.04; d.seatY = d.eyeY - 1.42 * 0.92; d.dag = true;
   }
   return d;

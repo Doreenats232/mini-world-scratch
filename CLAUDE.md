@@ -20,3 +20,4 @@
 - BUS: `18bc-bus-riders.js` (townspeople board, sit and get off buses and matatus).
 - Pickup, tow truck, fuel tanker and Daglas's fridge (two French doors): baked by scripts/bake-extra.cjs. Re-run it after bake-daglas.cjs, which overwrites daglas.json without them.
 - DRIVERS: `18ec2-drivers.js` (driver sits at the wheel; player shown in third person).
+- CAR ENTRY: `18hr4-car-entry.js` replaces the older walk-in choreography for his cars; cars are 1.25x (`DAG_BIG`).

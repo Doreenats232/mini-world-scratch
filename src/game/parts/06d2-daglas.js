@@ -36,6 +36,7 @@ function dagPart(name, part, s, tint) {
   for (const [kind, geo] of dagGeos(name)[part] || []) { const m = new THREE.Mesh(geo, dagMat(kind, tint)); m.scale.setScalar(s); m.userData.sharedGeo = true; m.userData.sharedMat = true; if (kind === 'paint') m.userData.role = 'paint'; if (kind === 'glass') m.userData.role = 'glass'; g.add(m); }
   return g;
 }
+const DAG_BIG = 1.25;                                    // cars a size up, so people fit inside
 // game type -> [his model, length in the world, recolour to the car's colour?]
 const DAGCARS = { sedan: ['family', 4.6, 1], sedan_sports: ['family', 4.6, 1], hatch: ['family', 4.2, 1], suv: ['suv', 4.8, 1], suv_luxury: ['suv', 4.9, 1],
   sport: ['sports', 4.5, 1], race: ['sports', 4.5, 1], taxi: ['taxi', 4.6], police: ['police', 4.7], ambulance: ['ambulance', 5.6], firetruck: ['firetruck', 6.4],
@@ -44,7 +45,7 @@ const DAGCARS = { sedan: ['family', 4.6, 1], sedan_sports: ['family', 4.6, 1], h
   pickup: ['pickup', 5.0, 1], towtruck: ['towtruck', 6.2], tanker: ['tanker', 6.4] };
 function mkDag(typeName, col) {
   const spec = DAGCARS[typeName]; if (!spec) return null;
-  const [name, L, recolour] = spec, d = DAG[name], s = L / (d.max[2] - d.min[2]), W = (d.max[0] - d.min[0]) * s;
+  const [name, L0, recolour] = spec, L = L0 * DAG_BIG, d = DAG[name], s = L / (d.max[2] - d.min[2]), W = (d.max[0] - d.min[0]) * s;
   const off = new THREE.Vector3(-(d.min[0] + d.max[0]) / 2, -d.min[1], -(d.min[2] + d.max[2]) / 2);
   const tint = recolour ? col : null, g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const place = (part, parent) => { const p = dagPart(name, part, s, tint); p.position.fromArray(d.pos[part]).add(off).multiplyScalar(s); parent.add(p); return p; };

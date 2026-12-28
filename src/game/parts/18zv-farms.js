@@ -18,7 +18,7 @@ function mkFarm(p) {
   for (const x of [-18, -12]) for (const z of [13, 18]) add(new THREE.BoxGeometry(0.3, 3, 0.3), 0x8a5a34, x, 1.5, z);
   add(new THREE.BoxGeometry(7.5, 0.25, 6.5), 0xa33a2a, -15, 3.1, 15.5);       // open tool shed
   const car = mkCar(p.x + 12, p.z + 12, Math.PI, 0x1f7a2e, false, 'tractor');
-  const d = DAG.tractor, s = 5 / (d.max[2] - d.min[2]), t = DAG.trailer;
+  const d = DAG.tractor, s = 5 * DAG_BIG / (d.max[2] - d.min[2]), t = DAG.trailer;
   const trailer = new THREE.Group(), inner = dagPart('trailer', 'body', s, null); inner.position.set(-t.org[0] * s, 0, -t.org[2] * s); trailer.add(inner); scene.add(trailer);
   const goods = new THREE.Group(); goods.position.y = 1.15 * s; trailer.add(goods);
   const item = (geo, c, x, y, z) => { const m = new THREE.Mesh(geo, lam(c)); m.position.set(x * s, y * s, z * s); goods.add(m); return m; };
