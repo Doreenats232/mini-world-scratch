@@ -1,34 +1,37 @@
 // ---------- minimap ----------
-const mini = $('mini'), mg = mini.getContext('2d'), MS = isTouch ? 110 : 150, MR = 70;
-mini.width = mini.height = MS * 2; mini.style.width = mini.style.height = MS + 'px';
-let miniT = 0;
-function drawMini() {
-  const S = MS * 2, c = S / 2, sc = c / MR, yaw = inCar ? inCar.h + Math.PI : P.yaw, cs = Math.cos(yaw), sn = Math.sin(yaw), px = P.pos.x, pz = P.pos.z, lim = MR + 25;
-  mg.clearRect(0, 0, S, S); mg.save(); mg.beginPath(); mg.arc(c, c, c - 2, 0, 6.2832); mg.clip();
-  mg.fillStyle = '#35592b'; mg.fillRect(0, 0, S, S);
-  mg.translate(c, c); mg.rotate(yaw); mg.scale(sc, sc); mg.translate(-px, -pz);
-  mg.fillStyle = '#3a3a3d'; for (let k = -13; k <= 11; k++) { mg.fillRect(k * 50 + 18, -650, 14, 1300); mg.fillRect(-650, k * 50 + 18, 1300, 14); }
-  mg.fillStyle = '#8a8f98';
-  for (const b of cityFoot) { if (Math.abs((b.min.x + b.max.x) / 2 - px) > lim || Math.abs((b.min.z + b.max.z) / 2 - pz) > lim) continue; mg.fillRect(b.min.x, b.min.z, b.max.x - b.min.x, b.max.z - b.min.z); }
+const mini = $('mini'), mg = mini.getContext('2d'), MW2 = isTouch ? 150 : 250, MH2 = isTouch ? 104 : 164;
+mini.width = MW2 * 2; mini.height = MH2 * 2; mini.style.width = MW2 + 'px'; mini.style.height = MH2 + 'px';
+let miniT = 0, miniZoom = 70;
+function drawMini() {                              // radar: turns with you, tilted back, zooms out as you speed up
+  const W = MW2 * 2, H = MH2 * 2, bar = 14, mapH = H - bar, cx = W / 2, cy = mapH * 0.64, TILT = 0.78;
+  miniZoom += ((inCar ? 75 + Math.min(70, Math.abs(inCar.speed || 0) * 3) : 55) - miniZoom) * 0.12;
+  const sc = W / 2 / miniZoom, yaw = inCar ? inCar.h + Math.PI : P.yaw, cs = Math.cos(yaw), sn = Math.sin(yaw), px = P.pos.x, pz = P.pos.z, lim = miniZoom * 1.7;
+  mg.clearRect(0, 0, W, H); mg.save(); mg.beginPath(); mg.rect(0, 0, W, mapH); mg.clip();
+  mg.fillStyle = '#4a5a43'; mg.fillRect(0, 0, W, mapH);
+  mg.translate(cx, cy); mg.scale(1, TILT); mg.rotate(yaw); mg.scale(sc, sc); mg.translate(-px, -pz);
+  mg.fillStyle = '#6a6d70'; mg.fillRect(-625, -625, 1200, 1200);
+  mg.fillStyle = '#c9ccce'; for (let k = -13; k <= 11; k++) { mg.fillRect(k * 50 + 18.5, -632, 13, 1214); mg.fillRect(-632, k * 50 + 18.5, 1214, 13); }
+  mg.fillStyle = '#3b3e42';
+  for (const b of cityFoot) if (Math.abs((b.min.x + b.max.x) / 2 - px) < lim && Math.abs((b.min.z + b.max.z) / 2 - pz) < lim) mg.fillRect(b.min.x, b.min.z, b.max.x - b.min.x, b.max.z - b.min.z);
   mapMiniRoute(mg, sc);
-  mg.fillStyle = '#d4a85f';
-  for (const m of blockMeshes.values()) { const x = m.position.x, z = m.position.z; if (Math.abs(x - px) > lim || Math.abs(z - pz) > lim) continue; mg.fillRect(x - 1, z - 1, 2, 2); }
   mg.setTransform(1, 0, 0, 1, 0, 0);
-  const toS = (x, z, clamp) => { const dx = x - px, dz = z - pz; let sx = (dx * cs - dz * sn) * sc, sy = (dx * sn + dz * cs) * sc; const d = Math.hypot(sx, sy), mx = c - 10; if (clamp && d > mx) { sx *= mx / d; sy *= mx / d; } return [c + sx, c + sy, d <= c - 4]; };
-  const dot = (x, z, col, r, clamp) => { const [sx, sy, inside] = toS(x, z, clamp); if (!inside && !clamp) return; mg.fillStyle = col; mg.beginPath(); mg.arc(sx, sy, r, 0, 6.2832); mg.fill(); };
-  for (const nd of nodes) if (nd.left > 0) dot(nd.pos.x, nd.pos.z, nd.type === 'wood' ? '#2ecc40' : nd.type === 'stone' ? '#e0e0e0' : '#f1c40f', 4, false);
-  for (const e of enemies) if (!e.dead) dot(e.pos.x, e.pos.z, '#ff3b30', 5, false);
-  for (const e of cops) if (!e.dead) dot(e.pos.x, e.pos.z, '#3b82f6', 6, false);
-  for (const c of citizens) if (!c.hidden) dot(c.pos.x, c.pos.z, '#e8e8e8', 3, false);
-  for (const r of net.remotes.values()) dot(r.pos.x, r.pos.z, '#00e5ff', 6, true);
-  mapMiniIcons(dot);
-  for (const r of residents) if (r.vis && r.vis.st !== 'riding' && r.vis.st !== 'back') { const p = brPos(r); dot(p.x, p.z, '#ff4fc3', 7, true); }
-  for (const cr of cars) { const [sx, sy, inside] = toS(cr.pos.x, cr.pos.z); if (inside) { mg.fillStyle = '#fff'; mg.fillRect(sx - 4, sy - 4, 8, 8); } }
-  for (const n of npcs) { const [sx, sy] = toS(n.pos.x, n.pos.z, true); mg.fillStyle = '#' + n.col.toString(16).padStart(6, '0'); mg.beginPath(); mg.arc(sx, sy, 8, 0, 6.2832); mg.fill(); mg.strokeStyle = '#fff'; mg.lineWidth = 2; mg.stroke(); mg.fillStyle = '#fff'; mg.font = 'bold 12px sans-serif'; mg.textAlign = 'center'; mg.fillText(n.name[0], sx, sy + 4); }
-  mg.fillStyle = '#fff'; mg.beginPath(); mg.moveTo(c, c - 12); mg.lineTo(c - 8, c + 9); mg.lineTo(c + 8, c + 9); mg.closePath(); mg.fill();
+  const toS = (x, z, clamp) => { const dx = x - px, dz = z - pz; let sx = cx + (dx * cs - dz * sn) * sc, sy = cy + (dx * sn + dz * cs) * sc * TILT; const inside = sx > 8 && sx < W - 8 && sy > 8 && sy < mapH - 8;
+    if (clamp && !inside) { const t = Math.min((sx < cx ? cx - 12 : W - 12 - cx) / Math.abs(sx - cx || 1), (sy < cy ? cy - 12 : mapH - 12 - cy) / Math.abs(sy - cy || 1)); sx = cx + (sx - cx) * t; sy = cy + (sy - cy) * t; } return [sx, sy, inside]; };
+  const blip = (x, z, col, r, clamp, glyph) => { const [sx, sy, inside] = toS(x, z, clamp); if (!inside && !clamp) return; mg.fillStyle = col; mg.strokeStyle = '#000'; mg.lineWidth = 2; mg.beginPath(); mg.arc(sx, sy, r, 0, 6.2832); mg.fill(); mg.stroke(); if (glyph) { mg.font = Math.round(r * 1.25) + 'px sans-serif'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillStyle = '#fff'; mg.fillText(glyph, sx, sy + 1); } };
+  for (const p of places()) blip(p.x, p.z, PLACE_TYPES[p.type][1], 9, false, PLACE_TYPES[p.type][0]);
+  for (const cr of cars) if (cr !== inCar) { const [sx, sy, inside] = toS(cr.pos.x, cr.pos.z); if (inside) { mg.fillStyle = 'rgba(255,255,255,.75)'; mg.fillRect(sx - 3, sy - 3, 6, 6); } }
+  for (const e of enemies) if (!e.dead) blip(e.pos.x, e.pos.z, '#e53935', 6);
+  for (const e of cops) if (!e.dead) blip(e.pos.x, e.pos.z, Math.floor(performance.now() / 250) % 2 ? '#2f6bff' : '#e53935', 7, true);
+  for (const r of net.remotes.values()) blip(r.pos.x, r.pos.z, '#00e5ff', 7, true);
+  for (const r of residents) if (r.vis && r.vis.st !== 'riding' && r.vis.st !== 'back') { const at = brPos(r); blip(at.x, at.z, '#ff4fc3', 7, true); }
+  for (const n of npcs) blip(n.pos.x, n.pos.z, '#' + n.col.toString(16).padStart(6, '0'), 8, true, n.name ? n.name[0] : '');
+  if (gwp) blip(gwp.x, gwp.z, '#b14cff', 10, true);
+  const [nx, ny] = toS(px, pz - 4000, true); mg.fillStyle = '#000'; mg.beginPath(); mg.arc(nx, ny, 11, 0, 6.2832); mg.fill(); mg.fillStyle = '#fff'; mg.font = 'bold 15px sans-serif'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillText('N', nx, ny + 1);
+  mg.save(); mg.translate(cx, cy); if (!inCar) mg.rotate(0); mg.fillStyle = '#fff'; mg.strokeStyle = '#000'; mg.lineWidth = 2.5; mg.beginPath(); mg.moveTo(0, -15); mg.lineTo(11, 12); mg.lineTo(0, 6); mg.lineTo(-11, 12); mg.closePath(); mg.fill(); mg.stroke(); mg.restore();
   mg.restore();
-  mg.strokeStyle = '#fff'; mg.lineWidth = 3; mg.beginPath(); mg.arc(c, c, c - 2, 0, 6.2832); mg.stroke();
-  const [nx, ny] = toS(px, pz - MR * 0.82); mg.fillStyle = '#ffd400'; mg.font = 'bold 16px sans-serif'; mg.textAlign = 'center'; mg.fillText('N', nx, ny + 5);
+  const half = W / 2 - 2, meter = (x, val, col, back) => { mg.fillStyle = back; mg.fillRect(x, mapH + 3, half, bar - 4); mg.fillStyle = col; mg.fillRect(x, mapH + 3, half * Math.max(0, Math.min(1, val)), bar - 4); };
+  meter(0, P.hp / 100, P.hp < 30 ? '#e53935' : '#57a85a', '#1f3a22');
+  meter(half + 4, inCar ? inCar.hp / 100 : wanted / 5, inCar ? '#4a9fd8' : '#e5c03a', inCar ? '#1c3347' : '#3d3519');
 }
 
 // ---------- loop ----------

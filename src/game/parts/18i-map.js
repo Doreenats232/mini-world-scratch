@@ -17,7 +17,7 @@ function gpsPath(from, to) {
 }
 function setWaypoint(x, z, name, type) {
   clearWaypoint(); gwp = { x, z, name: name || 'Dropped pin', type };
-  gbeam = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 160, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xff2d95, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); gbeam.position.set(x, 80, z); scene.add(gbeam);
+  gbeam = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 160, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xb14cff, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); gbeam.position.set(x, 80, z); scene.add(gbeam);
   gpsT = 0; gpsTick(0);
 }
 function clearWaypoint() { gwp = null; route = null; if (gbeam) { scene.remove(gbeam); gbeam.geometry.dispose(); gbeam.material.dispose(); gbeam = null; } gpsEl.style.display = 'none'; }
@@ -27,8 +27,8 @@ function gpsTick(dt) {
   route = gpsPath({ x: me.x, z: me.z }, gwp); const eta = Math.round(route.len / (inCar ? 12 : 5));
   gpsEl.textContent = '📍 ' + gwp.name + ' · ' + Math.round(route.len) + ' m · ~' + eta + ' s  (tap to cancel)'; gpsEl.style.display = 'block';
 }
-function mapMiniRoute(g, sc) { if (!route) return; g.strokeStyle = '#ff2d95'; g.lineWidth = 5 / sc; g.lineJoin = 'round'; g.beginPath(); route.pts.forEach((p, i) => i ? g.lineTo(p.x, p.z) : g.moveTo(p.x, p.z)); g.stroke(); }
-function mapMiniIcons(dot) { for (const p of places()) dot(p.x, p.z, PLACE_TYPES[p.type][1], 5, false); if (gwp) dot(gwp.x, gwp.z, '#ff2d95', 8, true); }
+function mapMiniRoute(g, sc) { if (!route) return; g.strokeStyle = '#b14cff'; g.lineWidth = 5 / sc; g.lineJoin = 'round'; g.beginPath(); route.pts.forEach((p, i) => i ? g.lineTo(p.x, p.z) : g.moveTo(p.x, p.z)); g.stroke(); }
+function mapMiniIcons(dot) { for (const p of places()) dot(p.x, p.z, PLACE_TYPES[p.type][1], 5, false); if (gwp) dot(gwp.x, gwp.z, '#b14cff', 8, true); }
 // ---- full-screen map ----
 const bmv = { cx: 0, cz: 0, s: 0.6, hidden: new Set(), ptrs: new Map(), down: null, pinch: null };
 const bmEl = document.createElement('div'); bmEl.className = 'bigmap'; bmEl.style.display = 'none';
@@ -69,22 +69,22 @@ bmc.addEventListener('pointerup', mapUp); bmc.addEventListener('pointercancel', 
 bmc.addEventListener('wheel', e => { e.preventDefault(); const w = bmW(e.clientX, e.clientY), f = e.deltaY < 0 ? 1.15 : 1 / 1.15; bmv.s = Math.max(0.25, Math.min(6, bmv.s * f)); const w2 = bmW(e.clientX, e.clientY); bmv.cx += w.x - w2.x; bmv.cz += w.z - w2.z; }, { passive: false });
 function drawBig() {
   const g = bmc.getContext('2d'), W = bmc.width, H = bmc.height, s = bmv.s, X = x => W / 2 + (x - bmv.cx) * s, Z = z => H / 2 + (z - bmv.cz) * s;
-  g.fillStyle = '#141c2e'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#4a5a43'; g.fillRect(0, 0, W, H); g.fillStyle = '#6a6d70'; g.fillRect(X(-632), Z(-632), 1214 * s, 1214 * s);
   const zone = (x0, x1, z0, z1, col) => { g.fillStyle = col; g.fillRect(X(x0), Z(z0), (x1 - x0) * s, (z1 - z0) * s); };
-  for (const [a, b, c, d] of [[330, 650, -650, 650], [0, 330, -650, -360], [0, 330, 330, 650]]) zone(a, b, c, d, '#16322f');
-  for (const [a, b, c, d] of [[-650, -360, -650, 650], [-360, 0, -650, -360], [-360, 0, 330, 650]]) zone(a, b, c, d, '#1d2233');
-  zone(-360, 330, -360, 330, '#192339');
+  for (const [a, b, c, d] of [[330, 650, -650, 650], [0, 330, -650, -360], [0, 330, 330, 650]]) zone(a, b, c, d, '#74736a');
+  for (const [a, b, c, d] of [[-650, -360, -650, 650], [-360, 0, -650, -360], [-360, 0, 330, 650]]) zone(a, b, c, d, '#66635f');
+  zone(-360, 330, -360, 330, '#6e7175');
   const RN = ['Kampala Rd', 'Sir Apollo Kaggwa Rd', 'Hoima Rd', 'Jinja Rd', 'Entebbe Rd', 'Bombo Rd', 'Gayaza Rd', 'Masaka Rd', 'Mityana Rd', 'Ntinda Rd', 'Kira Rd', 'Kyambogo Rd', 'Lugogo Bypass', 'Nile Ave', 'Victoria Ave', 'Pioneer Rd', 'Station Rd', 'Market St', 'Church Rd', 'Mbogo Rd', 'Albert Cook Rd', 'Wakaliga Rd', 'Sixth St', 'Spring Rd', 'Kitgum Rd'];
-  g.lineCap = 'butt'; for (const [col, wd] of [['#2b3a5a', 14 * s + 2], ['#3b5180', 14 * s - 2]]) { g.strokeStyle = col; g.lineWidth = Math.max(2, wd); for (let k = -13; k <= 11; k++) { const c = k * 50 + 25; g.beginPath(); g.moveTo(X(c), Z(-650)); g.lineTo(X(c), Z(650)); g.stroke(); g.beginPath(); g.moveTo(X(-650), Z(c)); g.lineTo(X(650), Z(c)); g.stroke(); } }
-  g.strokeStyle = 'rgba(210,225,255,.22)'; g.lineWidth = 1; g.setLineDash([6, 8]); for (let k = -13; k <= 11; k++) { const c = k * 50 + 25; g.beginPath(); g.moveTo(X(c), Z(-650)); g.lineTo(X(c), Z(650)); g.stroke(); g.beginPath(); g.moveTo(X(-650), Z(c)); g.lineTo(X(650), Z(c)); g.stroke(); } g.setLineDash([]);
-  g.fillStyle = '#26324d'; g.strokeStyle = '#33426a'; g.lineWidth = 1; for (const b of cityFoot) { const x0 = X(b.min.x), z0 = Z(b.min.z), w = (b.max.x - b.min.x) * s, h = (b.max.z - b.min.z) * s; if (x0 > W || z0 > H || x0 + w < 0 || z0 + h < 0) continue; g.fillRect(x0, z0, w, h); if (s > 0.8) g.strokeRect(x0 + 0.5, z0 + 0.5, w, h); }
+  g.lineCap = 'butt'; for (const [col, wd] of [['#2c2f33', 14 * s + 2], ['#d4d7d9', 14 * s - 2]]) { g.strokeStyle = col; g.lineWidth = Math.max(2, wd); for (let k = -13; k <= 11; k++) { const c = k * 50 + 25; g.beginPath(); g.moveTo(X(c), Z(-650)); g.lineTo(X(c), Z(650)); g.stroke(); g.beginPath(); g.moveTo(X(-650), Z(c)); g.lineTo(X(650), Z(c)); g.stroke(); } }
+  g.strokeStyle = 'rgba(90,95,100,.6)'; g.lineWidth = 1; g.setLineDash([6, 8]); for (let k = -13; k <= 11; k++) { const c = k * 50 + 25; g.beginPath(); g.moveTo(X(c), Z(-650)); g.lineTo(X(c), Z(650)); g.stroke(); g.beginPath(); g.moveTo(X(-650), Z(c)); g.lineTo(X(650), Z(c)); g.stroke(); } g.setLineDash([]);
+  g.fillStyle = '#3b3e42'; g.strokeStyle = '#24262a'; g.lineWidth = 1; for (const b of cityFoot) { const x0 = X(b.min.x), z0 = Z(b.min.z), w = (b.max.x - b.min.x) * s, h = (b.max.z - b.min.z) * s; if (x0 > W || z0 > H || x0 + w < 0 || z0 + h < 0) continue; g.fillRect(x0, z0, w, h); if (s > 0.8) g.strokeRect(x0 + 0.5, z0 + 0.5, w, h); }
   for (const p of places()) if (p.b && !bmv.hidden.has(p.type)) { g.fillStyle = PLACE_TYPES[p.type][1]; g.globalAlpha = 0.85; g.fillRect(X(p.b.x - p.b.w / 2), Z(p.b.z - p.b.d / 2), p.b.w * s, p.b.d * s); g.globalAlpha = 1; }
-  if (s >= 0.8) { g.fillStyle = '#8ea4cf'; g.font = 'bold ' + Math.round(Math.min(13, 9 + s * 3)) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (s >= 0.8) { g.fillStyle = '#1d1f22'; g.font = 'bold ' + Math.round(Math.min(13, 9 + s * 3)) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     for (let k = -13; k <= 11; k++) { const c = k * 50 + 25, xs = X(c), zs = Z(c), nm = RN[(k + 13) % RN.length], nm2 = RN[(k * 7 + 40) % RN.length];
       if (xs > 20 && xs < W - 20) for (let t = 0; t < 4; t++) { const ty = H * (0.15 + 0.25 * t) + (k * 37 % 80); g.save(); g.translate(xs, ty); g.rotate(-Math.PI / 2); g.fillText(nm, 0, 0); g.restore(); }
       if (zs > 20 && zs < H - 20) for (let t = 0; t < 3; t++) g.fillText(nm2, W * (0.18 + 0.3 * t) + (k * 53 % 90), zs); } }
-  g.textAlign = 'center'; g.fillStyle = 'rgba(180,200,240,.55)'; g.font = 'bold ' + Math.max(12, 22 * s) + 'px sans-serif'; g.fillText('RICH SIDE', X(500), Z(0)); g.fillText('SLUMS', X(-500), Z(0)); g.fillText('DOWNTOWN', X(-25), Z(-30));
-  if (route) { g.strokeStyle = '#ff2d95'; g.lineWidth = Math.max(4, 4 * s); g.lineJoin = 'round'; g.beginPath(); route.pts.forEach((p, i) => i ? g.lineTo(X(p.x), Z(p.z)) : g.moveTo(X(p.x), Z(p.z))); g.stroke(); }
+  g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.85)'; g.font = 'bold ' + Math.max(12, 22 * s) + 'px sans-serif'; g.fillText('RICH SIDE', X(500), Z(0)); g.fillText('SLUMS', X(-500), Z(0)); g.fillText('DOWNTOWN', X(-25), Z(-30));
+  if (route) { g.strokeStyle = '#b14cff'; g.lineWidth = Math.max(5, 5 * s); g.lineJoin = 'round'; g.beginPath(); route.pts.forEach((p, i) => i ? g.lineTo(X(p.x), Z(p.z)) : g.moveTo(X(p.x), Z(p.z))); g.stroke(); }
   const r = Math.max(9, Math.min(14, 10 * s * 1.4)); g.textBaseline = 'middle';
   for (const p of places()) {
     if (bmv.hidden.has(p.type)) continue; const x = X(p.x), y = Z(p.z); if (x < -30 || y < -30 || x > W + 30 || y > H + 30) continue; const col = PLACE_TYPES[p.type][1];
@@ -92,8 +92,8 @@ function drawBig() {
     g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y - r - 3, r * 0.72, 0, 6.2832); g.fill(); g.font = Math.round(r) + 'px sans-serif'; g.fillStyle = '#000'; g.textAlign = 'center'; g.fillText(PLACE_TYPES[p.type][0], x, y - r - 2);
     if (s >= 0.7) { g.font = 'bold 11px sans-serif'; g.lineWidth = 3; g.strokeStyle = '#0b1220'; g.strokeText(p.name, x, y + 9); g.fillStyle = '#e8eefc'; g.fillText(p.name, x, y + 9); }
   }
-  if (gwp) { const x = X(gwp.x), y = Z(gwp.z); g.fillStyle = '#ff2d95'; g.beginPath(); g.arc(x, y - 14, 10, 0, 6.2832); g.fill(); g.beginPath(); g.moveTo(x - 7, y - 8); g.lineTo(x + 7, y - 8); g.lineTo(x, y); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y - 14, 4, 0, 6.2832); g.fill(); }
+  if (gwp) { const x = X(gwp.x), y = Z(gwp.z); g.fillStyle = '#b14cff'; g.beginPath(); g.arc(x, y - 14, 10, 0, 6.2832); g.fill(); g.beginPath(); g.moveTo(x - 7, y - 8); g.lineTo(x + 7, y - 8); g.lineTo(x, y); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y - 14, 4, 0, 6.2832); g.fill(); }
   const me = inCar ? inCar.pos : P.pos, fx = inCar ? Math.sin(inCar.h) : -Math.sin(P.yaw), fz = inCar ? Math.cos(inCar.h) : -Math.cos(P.yaw);
   g.save(); g.translate(X(me.x), Z(me.z)); g.rotate(Math.atan2(fx, -fz)); g.fillStyle = '#00e5ff'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -13); g.lineTo(-9, 10); g.lineTo(0, 5); g.lineTo(9, 10); g.closePath(); g.fill(); g.stroke(); g.restore();
-  if (gwp && route) bmInfo.textContent = '📍 ' + gwp.name + ' · ' + Math.round(route.len) + ' m — follow the pink line';
+  if (gwp && route) bmInfo.textContent = '📍 ' + gwp.name + ' · ' + Math.round(route.len) + ' m — follow the purple line';
 }

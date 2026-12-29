@@ -23,3 +23,4 @@
 - CAR ENTRY: `18hr4-car-entry.js` replaces the older walk-in choreography for his cars; cars are 1.25x (`DAG_BIG`).
 - HURTING PEOPLE: `18bd-hurt-people.js` (adults only; knocked out, never killed; children are never harmed).
 - MEDICAL: `18be-medical.js` (ambulance, hospital and cemetery east of the city, family burial; adults only).
+- MAP: GTA-style radar in `19-minimap-loop.js`, legend in `18zw-gtamap.js`.

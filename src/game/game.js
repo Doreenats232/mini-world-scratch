@@ -6404,7 +6404,7 @@ function gpsPath(from, to) {
 }
 function setWaypoint(x, z, name, type) {
   clearWaypoint(); gwp = { x, z, name: name || 'Dropped pin', type };
-  gbeam = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 160, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xff2d95, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); gbeam.position.set(x, 80, z); scene.add(gbeam);
+  gbeam = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 160, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xb14cff, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); gbeam.position.set(x, 80, z); scene.add(gbeam);
   gpsT = 0; gpsTick(0);
 }
 function clearWaypoint() { gwp = null; route = null; if (gbeam) { scene.remove(gbeam); gbeam.geometry.dispose(); gbeam.material.dispose(); gbeam = null; } gpsEl.style.display = 'none'; }
@@ -6414,8 +6414,8 @@ function gpsTick(dt) {
   route = gpsPath({ x: me.x, z: me.z }, gwp); const eta = Math.round(route.len / (inCar ? 12 : 5));
   gpsEl.textContent = '📍 ' + gwp.name + ' · ' + Math.round(route.len) + ' m · ~' + eta + ' s  (tap to cancel)'; gpsEl.style.display = 'block';
 }
-function mapMiniRoute(g, sc) { if (!route) return; g.strokeStyle = '#ff2d95'; g.lineWidth = 5 / sc; g.lineJoin = 'round'; g.beginPath(); route.pts.forEach((p, i) => i ? g.lineTo(p.x, p.z) : g.moveTo(p.x, p.z)); g.stroke(); }
-function mapMiniIcons(dot) { for (const p of places()) dot(p.x, p.z, PLACE_TYPES[p.type][1], 5, false); if (gwp) dot(gwp.x, gwp.z, '#ff2d95', 8, true); }
+function mapMiniRoute(g, sc) { if (!route) return; g.strokeStyle = '#b14cff'; g.lineWidth = 5 / sc; g.lineJoin = 'round'; g.beginPath(); route.pts.forEach((p, i) => i ? g.lineTo(p.x, p.z) : g.moveTo(p.x, p.z)); g.stroke(); }
+function mapMiniIcons(dot) { for (const p of places()) dot(p.x, p.z, PLACE_TYPES[p.type][1], 5, false); if (gwp) dot(gwp.x, gwp.z, '#b14cff', 8, true); }
 // ---- full-screen map ----
 const bmv = { cx: 0, cz: 0, s: 0.6, hidden: new Set(), ptrs: new Map(), down: null, pinch: null };
 const bmEl = document.createElement('div'); bmEl.className = 'bigmap'; bmEl.style.display = 'none';
@@ -6456,22 +6456,22 @@ bmc.addEventListener('pointerup', mapUp); bmc.addEventListener('pointercancel', 
 bmc.addEventListener('wheel', e => { e.preventDefault(); const w = bmW(e.clientX, e.clientY), f = e.deltaY < 0 ? 1.15 : 1 / 1.15; bmv.s = Math.max(0.25, Math.min(6, bmv.s * f)); const w2 = bmW(e.clientX, e.clientY); bmv.cx += w.x - w2.x; bmv.cz += w.z - w2.z; }, { passive: false });
 function drawBig() {
   const g = bmc.getContext('2d'), W = bmc.width, H = bmc.height, s = bmv.s, X = x => W / 2 + (x - bmv.cx) * s, Z = z => H / 2 + (z - bmv.cz) * s;
-  g.fillStyle = '#141c2e'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#4a5a43'; g.fillRect(0, 0, W, H); g.fillStyle = '#6a6d70'; g.fillRect(X(-632), Z(-632), 1214 * s, 1214 * s);
   const zone = (x0, x1, z0, z1, col) => { g.fillStyle = col; g.fillRect(X(x0), Z(z0), (x1 - x0) * s, (z1 - z0) * s); };
-  for (const [a, b, c, d] of [[330, 650, -650, 650], [0, 330, -650, -360], [0, 330, 330, 650]]) zone(a, b, c, d, '#16322f');
-  for (const [a, b, c, d] of [[-650, -360, -650, 650], [-360, 0, -650, -360], [-360, 0, 330, 650]]) zone(a, b, c, d, '#1d2233');
-  zone(-360, 330, -360, 330, '#192339');
+  for (const [a, b, c, d] of [[330, 650, -650, 650], [0, 330, -650, -360], [0, 330, 330, 650]]) zone(a, b, c, d, '#74736a');
+  for (const [a, b, c, d] of [[-650, -360, -650, 650], [-360, 0, -650, -360], [-360, 0, 330, 650]]) zone(a, b, c, d, '#66635f');
+  zone(-360, 330, -360, 330, '#6e7175');
   const RN = ['Kampala Rd', 'Sir Apollo Kaggwa Rd', 'Hoima Rd', 'Jinja Rd', 'Entebbe Rd', 'Bombo Rd', 'Gayaza Rd', 'Masaka Rd', 'Mityana Rd', 'Ntinda Rd', 'Kira Rd', 'Kyambogo Rd', 'Lugogo Bypass', 'Nile Ave', 'Victoria Ave', 'Pioneer Rd', 'Station Rd', 'Market St', 'Church Rd', 'Mbogo Rd', 'Albert Cook Rd', 'Wakaliga Rd', 'Sixth St', 'Spring Rd', 'Kitgum Rd'];
-  g.lineCap = 'butt'; for (const [col, wd] of [['#2b3a5a', 14 * s + 2], ['#3b5180', 14 * s - 2]]) { g.strokeStyle = col; g.lineWidth = Math.max(2, wd); for (let k = -13; k <= 11; k++) { const c = k * 50 + 25; g.beginPath(); g.moveTo(X(c), Z(-650)); g.lineTo(X(c), Z(650)); g.stroke(); g.beginPath(); g.moveTo(X(-650), Z(c)); g.lineTo(X(650), Z(c)); g.stroke(); } }
-  g.strokeStyle = 'rgba(210,225,255,.22)'; g.lineWidth = 1; g.setLineDash([6, 8]); for (let k = -13; k <= 11; k++) { const c = k * 50 + 25; g.beginPath(); g.moveTo(X(c), Z(-650)); g.lineTo(X(c), Z(650)); g.stroke(); g.beginPath(); g.moveTo(X(-650), Z(c)); g.lineTo(X(650), Z(c)); g.stroke(); } g.setLineDash([]);
-  g.fillStyle = '#26324d'; g.strokeStyle = '#33426a'; g.lineWidth = 1; for (const b of cityFoot) { const x0 = X(b.min.x), z0 = Z(b.min.z), w = (b.max.x - b.min.x) * s, h = (b.max.z - b.min.z) * s; if (x0 > W || z0 > H || x0 + w < 0 || z0 + h < 0) continue; g.fillRect(x0, z0, w, h); if (s > 0.8) g.strokeRect(x0 + 0.5, z0 + 0.5, w, h); }
+  g.lineCap = 'butt'; for (const [col, wd] of [['#2c2f33', 14 * s + 2], ['#d4d7d9', 14 * s - 2]]) { g.strokeStyle = col; g.lineWidth = Math.max(2, wd); for (let k = -13; k <= 11; k++) { const c = k * 50 + 25; g.beginPath(); g.moveTo(X(c), Z(-650)); g.lineTo(X(c), Z(650)); g.stroke(); g.beginPath(); g.moveTo(X(-650), Z(c)); g.lineTo(X(650), Z(c)); g.stroke(); } }
+  g.strokeStyle = 'rgba(90,95,100,.6)'; g.lineWidth = 1; g.setLineDash([6, 8]); for (let k = -13; k <= 11; k++) { const c = k * 50 + 25; g.beginPath(); g.moveTo(X(c), Z(-650)); g.lineTo(X(c), Z(650)); g.stroke(); g.beginPath(); g.moveTo(X(-650), Z(c)); g.lineTo(X(650), Z(c)); g.stroke(); } g.setLineDash([]);
+  g.fillStyle = '#3b3e42'; g.strokeStyle = '#24262a'; g.lineWidth = 1; for (const b of cityFoot) { const x0 = X(b.min.x), z0 = Z(b.min.z), w = (b.max.x - b.min.x) * s, h = (b.max.z - b.min.z) * s; if (x0 > W || z0 > H || x0 + w < 0 || z0 + h < 0) continue; g.fillRect(x0, z0, w, h); if (s > 0.8) g.strokeRect(x0 + 0.5, z0 + 0.5, w, h); }
   for (const p of places()) if (p.b && !bmv.hidden.has(p.type)) { g.fillStyle = PLACE_TYPES[p.type][1]; g.globalAlpha = 0.85; g.fillRect(X(p.b.x - p.b.w / 2), Z(p.b.z - p.b.d / 2), p.b.w * s, p.b.d * s); g.globalAlpha = 1; }
-  if (s >= 0.8) { g.fillStyle = '#8ea4cf'; g.font = 'bold ' + Math.round(Math.min(13, 9 + s * 3)) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (s >= 0.8) { g.fillStyle = '#1d1f22'; g.font = 'bold ' + Math.round(Math.min(13, 9 + s * 3)) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     for (let k = -13; k <= 11; k++) { const c = k * 50 + 25, xs = X(c), zs = Z(c), nm = RN[(k + 13) % RN.length], nm2 = RN[(k * 7 + 40) % RN.length];
       if (xs > 20 && xs < W - 20) for (let t = 0; t < 4; t++) { const ty = H * (0.15 + 0.25 * t) + (k * 37 % 80); g.save(); g.translate(xs, ty); g.rotate(-Math.PI / 2); g.fillText(nm, 0, 0); g.restore(); }
       if (zs > 20 && zs < H - 20) for (let t = 0; t < 3; t++) g.fillText(nm2, W * (0.18 + 0.3 * t) + (k * 53 % 90), zs); } }
-  g.textAlign = 'center'; g.fillStyle = 'rgba(180,200,240,.55)'; g.font = 'bold ' + Math.max(12, 22 * s) + 'px sans-serif'; g.fillText('RICH SIDE', X(500), Z(0)); g.fillText('SLUMS', X(-500), Z(0)); g.fillText('DOWNTOWN', X(-25), Z(-30));
-  if (route) { g.strokeStyle = '#ff2d95'; g.lineWidth = Math.max(4, 4 * s); g.lineJoin = 'round'; g.beginPath(); route.pts.forEach((p, i) => i ? g.lineTo(X(p.x), Z(p.z)) : g.moveTo(X(p.x), Z(p.z))); g.stroke(); }
+  g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.85)'; g.font = 'bold ' + Math.max(12, 22 * s) + 'px sans-serif'; g.fillText('RICH SIDE', X(500), Z(0)); g.fillText('SLUMS', X(-500), Z(0)); g.fillText('DOWNTOWN', X(-25), Z(-30));
+  if (route) { g.strokeStyle = '#b14cff'; g.lineWidth = Math.max(5, 5 * s); g.lineJoin = 'round'; g.beginPath(); route.pts.forEach((p, i) => i ? g.lineTo(X(p.x), Z(p.z)) : g.moveTo(X(p.x), Z(p.z))); g.stroke(); }
   const r = Math.max(9, Math.min(14, 10 * s * 1.4)); g.textBaseline = 'middle';
   for (const p of places()) {
     if (bmv.hidden.has(p.type)) continue; const x = X(p.x), y = Z(p.z); if (x < -30 || y < -30 || x > W + 30 || y > H + 30) continue; const col = PLACE_TYPES[p.type][1];
@@ -6479,10 +6479,10 @@ function drawBig() {
     g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y - r - 3, r * 0.72, 0, 6.2832); g.fill(); g.font = Math.round(r) + 'px sans-serif'; g.fillStyle = '#000'; g.textAlign = 'center'; g.fillText(PLACE_TYPES[p.type][0], x, y - r - 2);
     if (s >= 0.7) { g.font = 'bold 11px sans-serif'; g.lineWidth = 3; g.strokeStyle = '#0b1220'; g.strokeText(p.name, x, y + 9); g.fillStyle = '#e8eefc'; g.fillText(p.name, x, y + 9); }
   }
-  if (gwp) { const x = X(gwp.x), y = Z(gwp.z); g.fillStyle = '#ff2d95'; g.beginPath(); g.arc(x, y - 14, 10, 0, 6.2832); g.fill(); g.beginPath(); g.moveTo(x - 7, y - 8); g.lineTo(x + 7, y - 8); g.lineTo(x, y); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y - 14, 4, 0, 6.2832); g.fill(); }
+  if (gwp) { const x = X(gwp.x), y = Z(gwp.z); g.fillStyle = '#b14cff'; g.beginPath(); g.arc(x, y - 14, 10, 0, 6.2832); g.fill(); g.beginPath(); g.moveTo(x - 7, y - 8); g.lineTo(x + 7, y - 8); g.lineTo(x, y); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y - 14, 4, 0, 6.2832); g.fill(); }
   const me = inCar ? inCar.pos : P.pos, fx = inCar ? Math.sin(inCar.h) : -Math.sin(P.yaw), fz = inCar ? Math.cos(inCar.h) : -Math.cos(P.yaw);
   g.save(); g.translate(X(me.x), Z(me.z)); g.rotate(Math.atan2(fx, -fz)); g.fillStyle = '#00e5ff'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -13); g.lineTo(-9, 10); g.lineTo(0, 5); g.lineTo(9, 10); g.closePath(); g.fill(); g.stroke(); g.restore();
-  if (gwp && route) bmInfo.textContent = '📍 ' + gwp.name + ' · ' + Math.round(route.len) + ' m — follow the pink line';
+  if (gwp && route) bmInfo.textContent = '📍 ' + gwp.name + ' · ' + Math.round(route.len) + ' m — follow the purple line';
 }
 
 // ---------- MAP BIRD VIEW: tap a place on the map to see it from above in a side card, with details. The map stays open ----------
@@ -8112,6 +8112,25 @@ const _trafficBase = updateTraffic;
 updateTraffic = function (dt) { _trafficBase(dt); farmTick(dt); };
 function farmScan() { const o = {}; for (const r of [27, 22, 16, 10]) { let n = 0, ex = []; for (let x = -600; x <= 550; x += 50) for (let z = -600; z <= 550; z += 50) if (!buildings.some(b => Math.abs(b.x - x) < r && Math.abs(b.z - z) < r)) { n++; if (ex.length < 6) ex.push([x, z]); } o[r] = [n, ex]; } return JSON.stringify([o, buildings.length]); }
 
+// ---------- pause-map legend (nearest of each kind) and the new places on the map ----------
+PLACE_TYPES.hospital = ['✚', '#d32f2f', 'Hospital']; PLACE_TYPES.farm = ['🌾', '#558b2f', 'Farm']; PLACE_TYPES.grave = ['✝', '#616161', 'Cemetery'];
+EXTRA_PLACES.push({ x: HOSP.x + 6, z: HOSP.z + 6, type: 'hospital', name: 'City Hospital', b: null }, { x: HOSP.x + 6, z: HOSP.z - 22, type: 'grave', name: 'Cemetery', b: null },
+  ...FARMS.map((f, i) => ({ x: f.x, z: f.z, type: 'farm', name: 'Farm ' + (i + 1), b: null })));
+placeList = null;
+const bmLeg = document.createElement('div'); bmLeg.className = 'bm-legend'; bmEl.appendChild(bmLeg);
+function legendFill() {
+  const me = inCar ? inCar.pos : P.pos, far = p => Math.hypot(p.x - me.x, p.z - me.z);
+  bmLeg.innerHTML = '<h4>MAP LEGEND</h4>';
+  for (const t in PLACE_TYPES) {
+    const best = places().filter(p => p.type === t).sort((a, b) => far(a) - far(b))[0]; if (!best) continue;
+    const row = document.createElement('div'); row.textContent = PLACE_TYPES[t][0] + '  ' + PLACE_TYPES[t][2] + ' · ' + Math.round(far(best)) + ' m';
+    row.onclick = () => { bmv.cx = best.x; bmv.cz = best.z; bmv.s = Math.max(bmv.s, 1.6); setWaypoint(best.x, best.z, best.name, t); };
+    bmLeg.appendChild(row);
+  }
+}
+const _openMapBase = openMap;
+openMap = function () { _openMapBase(); if (mapOpen) legendFill(); };
+
 // ---------- distance culling: hides whole top-level scene objects that are far away (small props sooner than big buildings), so draw calls stay low ----------
 const _cBox = new THREE.Box3(), _cSph = new THREE.Sphere(), CULL = { t: 0, n: 0, hid: 0 };
 function cullInfo(c) {
@@ -9343,36 +9362,39 @@ function spaceTick(dt) {
 if (window.requestIdleCallback) requestIdleCallback(() => { try { buildSpace(); } catch (e) {} }, { timeout: 40000 }); else setTimeout(() => { try { buildSpace(); } catch (e) {} }, 12000);
 
 // ---------- minimap ----------
-const mini = $('mini'), mg = mini.getContext('2d'), MS = isTouch ? 110 : 150, MR = 70;
-mini.width = mini.height = MS * 2; mini.style.width = mini.style.height = MS + 'px';
-let miniT = 0;
-function drawMini() {
-  const S = MS * 2, c = S / 2, sc = c / MR, yaw = inCar ? inCar.h + Math.PI : P.yaw, cs = Math.cos(yaw), sn = Math.sin(yaw), px = P.pos.x, pz = P.pos.z, lim = MR + 25;
-  mg.clearRect(0, 0, S, S); mg.save(); mg.beginPath(); mg.arc(c, c, c - 2, 0, 6.2832); mg.clip();
-  mg.fillStyle = '#35592b'; mg.fillRect(0, 0, S, S);
-  mg.translate(c, c); mg.rotate(yaw); mg.scale(sc, sc); mg.translate(-px, -pz);
-  mg.fillStyle = '#3a3a3d'; for (let k = -13; k <= 11; k++) { mg.fillRect(k * 50 + 18, -650, 14, 1300); mg.fillRect(-650, k * 50 + 18, 1300, 14); }
-  mg.fillStyle = '#8a8f98';
-  for (const b of cityFoot) { if (Math.abs((b.min.x + b.max.x) / 2 - px) > lim || Math.abs((b.min.z + b.max.z) / 2 - pz) > lim) continue; mg.fillRect(b.min.x, b.min.z, b.max.x - b.min.x, b.max.z - b.min.z); }
+const mini = $('mini'), mg = mini.getContext('2d'), MW2 = isTouch ? 150 : 250, MH2 = isTouch ? 104 : 164;
+mini.width = MW2 * 2; mini.height = MH2 * 2; mini.style.width = MW2 + 'px'; mini.style.height = MH2 + 'px';
+let miniT = 0, miniZoom = 70;
+function drawMini() {                              // radar: turns with you, tilted back, zooms out as you speed up
+  const W = MW2 * 2, H = MH2 * 2, bar = 14, mapH = H - bar, cx = W / 2, cy = mapH * 0.64, TILT = 0.78;
+  miniZoom += ((inCar ? 75 + Math.min(70, Math.abs(inCar.speed || 0) * 3) : 55) - miniZoom) * 0.12;
+  const sc = W / 2 / miniZoom, yaw = inCar ? inCar.h + Math.PI : P.yaw, cs = Math.cos(yaw), sn = Math.sin(yaw), px = P.pos.x, pz = P.pos.z, lim = miniZoom * 1.7;
+  mg.clearRect(0, 0, W, H); mg.save(); mg.beginPath(); mg.rect(0, 0, W, mapH); mg.clip();
+  mg.fillStyle = '#4a5a43'; mg.fillRect(0, 0, W, mapH);
+  mg.translate(cx, cy); mg.scale(1, TILT); mg.rotate(yaw); mg.scale(sc, sc); mg.translate(-px, -pz);
+  mg.fillStyle = '#6a6d70'; mg.fillRect(-625, -625, 1200, 1200);
+  mg.fillStyle = '#c9ccce'; for (let k = -13; k <= 11; k++) { mg.fillRect(k * 50 + 18.5, -632, 13, 1214); mg.fillRect(-632, k * 50 + 18.5, 1214, 13); }
+  mg.fillStyle = '#3b3e42';
+  for (const b of cityFoot) if (Math.abs((b.min.x + b.max.x) / 2 - px) < lim && Math.abs((b.min.z + b.max.z) / 2 - pz) < lim) mg.fillRect(b.min.x, b.min.z, b.max.x - b.min.x, b.max.z - b.min.z);
   mapMiniRoute(mg, sc);
-  mg.fillStyle = '#d4a85f';
-  for (const m of blockMeshes.values()) { const x = m.position.x, z = m.position.z; if (Math.abs(x - px) > lim || Math.abs(z - pz) > lim) continue; mg.fillRect(x - 1, z - 1, 2, 2); }
   mg.setTransform(1, 0, 0, 1, 0, 0);
-  const toS = (x, z, clamp) => { const dx = x - px, dz = z - pz; let sx = (dx * cs - dz * sn) * sc, sy = (dx * sn + dz * cs) * sc; const d = Math.hypot(sx, sy), mx = c - 10; if (clamp && d > mx) { sx *= mx / d; sy *= mx / d; } return [c + sx, c + sy, d <= c - 4]; };
-  const dot = (x, z, col, r, clamp) => { const [sx, sy, inside] = toS(x, z, clamp); if (!inside && !clamp) return; mg.fillStyle = col; mg.beginPath(); mg.arc(sx, sy, r, 0, 6.2832); mg.fill(); };
-  for (const nd of nodes) if (nd.left > 0) dot(nd.pos.x, nd.pos.z, nd.type === 'wood' ? '#2ecc40' : nd.type === 'stone' ? '#e0e0e0' : '#f1c40f', 4, false);
-  for (const e of enemies) if (!e.dead) dot(e.pos.x, e.pos.z, '#ff3b30', 5, false);
-  for (const e of cops) if (!e.dead) dot(e.pos.x, e.pos.z, '#3b82f6', 6, false);
-  for (const c of citizens) if (!c.hidden) dot(c.pos.x, c.pos.z, '#e8e8e8', 3, false);
-  for (const r of net.remotes.values()) dot(r.pos.x, r.pos.z, '#00e5ff', 6, true);
-  mapMiniIcons(dot);
-  for (const r of residents) if (r.vis && r.vis.st !== 'riding' && r.vis.st !== 'back') { const p = brPos(r); dot(p.x, p.z, '#ff4fc3', 7, true); }
-  for (const cr of cars) { const [sx, sy, inside] = toS(cr.pos.x, cr.pos.z); if (inside) { mg.fillStyle = '#fff'; mg.fillRect(sx - 4, sy - 4, 8, 8); } }
-  for (const n of npcs) { const [sx, sy] = toS(n.pos.x, n.pos.z, true); mg.fillStyle = '#' + n.col.toString(16).padStart(6, '0'); mg.beginPath(); mg.arc(sx, sy, 8, 0, 6.2832); mg.fill(); mg.strokeStyle = '#fff'; mg.lineWidth = 2; mg.stroke(); mg.fillStyle = '#fff'; mg.font = 'bold 12px sans-serif'; mg.textAlign = 'center'; mg.fillText(n.name[0], sx, sy + 4); }
-  mg.fillStyle = '#fff'; mg.beginPath(); mg.moveTo(c, c - 12); mg.lineTo(c - 8, c + 9); mg.lineTo(c + 8, c + 9); mg.closePath(); mg.fill();
+  const toS = (x, z, clamp) => { const dx = x - px, dz = z - pz; let sx = cx + (dx * cs - dz * sn) * sc, sy = cy + (dx * sn + dz * cs) * sc * TILT; const inside = sx > 8 && sx < W - 8 && sy > 8 && sy < mapH - 8;
+    if (clamp && !inside) { const t = Math.min((sx < cx ? cx - 12 : W - 12 - cx) / Math.abs(sx - cx || 1), (sy < cy ? cy - 12 : mapH - 12 - cy) / Math.abs(sy - cy || 1)); sx = cx + (sx - cx) * t; sy = cy + (sy - cy) * t; } return [sx, sy, inside]; };
+  const blip = (x, z, col, r, clamp, glyph) => { const [sx, sy, inside] = toS(x, z, clamp); if (!inside && !clamp) return; mg.fillStyle = col; mg.strokeStyle = '#000'; mg.lineWidth = 2; mg.beginPath(); mg.arc(sx, sy, r, 0, 6.2832); mg.fill(); mg.stroke(); if (glyph) { mg.font = Math.round(r * 1.25) + 'px sans-serif'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillStyle = '#fff'; mg.fillText(glyph, sx, sy + 1); } };
+  for (const p of places()) blip(p.x, p.z, PLACE_TYPES[p.type][1], 9, false, PLACE_TYPES[p.type][0]);
+  for (const cr of cars) if (cr !== inCar) { const [sx, sy, inside] = toS(cr.pos.x, cr.pos.z); if (inside) { mg.fillStyle = 'rgba(255,255,255,.75)'; mg.fillRect(sx - 3, sy - 3, 6, 6); } }
+  for (const e of enemies) if (!e.dead) blip(e.pos.x, e.pos.z, '#e53935', 6);
+  for (const e of cops) if (!e.dead) blip(e.pos.x, e.pos.z, Math.floor(performance.now() / 250) % 2 ? '#2f6bff' : '#e53935', 7, true);
+  for (const r of net.remotes.values()) blip(r.pos.x, r.pos.z, '#00e5ff', 7, true);
+  for (const r of residents) if (r.vis && r.vis.st !== 'riding' && r.vis.st !== 'back') { const at = brPos(r); blip(at.x, at.z, '#ff4fc3', 7, true); }
+  for (const n of npcs) blip(n.pos.x, n.pos.z, '#' + n.col.toString(16).padStart(6, '0'), 8, true, n.name ? n.name[0] : '');
+  if (gwp) blip(gwp.x, gwp.z, '#b14cff', 10, true);
+  const [nx, ny] = toS(px, pz - 4000, true); mg.fillStyle = '#000'; mg.beginPath(); mg.arc(nx, ny, 11, 0, 6.2832); mg.fill(); mg.fillStyle = '#fff'; mg.font = 'bold 15px sans-serif'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillText('N', nx, ny + 1);
+  mg.save(); mg.translate(cx, cy); if (!inCar) mg.rotate(0); mg.fillStyle = '#fff'; mg.strokeStyle = '#000'; mg.lineWidth = 2.5; mg.beginPath(); mg.moveTo(0, -15); mg.lineTo(11, 12); mg.lineTo(0, 6); mg.lineTo(-11, 12); mg.closePath(); mg.fill(); mg.stroke(); mg.restore();
   mg.restore();
-  mg.strokeStyle = '#fff'; mg.lineWidth = 3; mg.beginPath(); mg.arc(c, c, c - 2, 0, 6.2832); mg.stroke();
-  const [nx, ny] = toS(px, pz - MR * 0.82); mg.fillStyle = '#ffd400'; mg.font = 'bold 16px sans-serif'; mg.textAlign = 'center'; mg.fillText('N', nx, ny + 5);
+  const half = W / 2 - 2, meter = (x, val, col, back) => { mg.fillStyle = back; mg.fillRect(x, mapH + 3, half, bar - 4); mg.fillStyle = col; mg.fillRect(x, mapH + 3, half * Math.max(0, Math.min(1, val)), bar - 4); };
+  meter(0, P.hp / 100, P.hp < 30 ? '#e53935' : '#57a85a', '#1f3a22');
+  meter(half + 4, inCar ? inCar.hp / 100 : wanted / 5, inCar ? '#4a9fd8' : '#e5c03a', inCar ? '#1c3347' : '#3d3519');
 }
 
 // ---------- loop ----------

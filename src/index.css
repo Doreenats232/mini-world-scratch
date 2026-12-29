@@ -239,3 +239,11 @@ body.touch #hint { bottom: calc(var(--pb) + 3 * var(--cell) + 8px); }
 
 #hg { position: relative; margin-top: 8px; height: 7px; width: 100%; background: rgba(255, 255, 255, 0.09); border-radius: 99px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.08); }
 #hg i { display: block; height: 100%; width: 100%; border-radius: 99px; background: linear-gradient(90deg, #f59e0b, #fbbf24 60%, #a3e635); transition: width 0.4s ease; }
+
+/* GTA-style radar and pause map */
+#mini { border-radius: 4px !important; border: 2px solid rgba(0, 0, 0, 0.85) !important; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55) !important; background: #000 !important; }
+.bm-legend { position: absolute; right: 12px; top: 74px; bottom: 74px; width: 220px; overflow-y: auto; z-index: 2; background: rgba(0, 0, 0, 0.72); color: #fff; font: 600 13px sans-serif; }
+.bm-legend h4 { margin: 0; padding: 10px 12px; background: #2f6f9f; font-size: 14px; letter-spacing: 1px; }
+.bm-legend div { padding: 7px 12px; display: flex; gap: 8px; cursor: pointer; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.bm-legend div:hover { background: #fff; color: #000; }
+@media (max-width: 700px) { .bm-legend { display: none; } }
