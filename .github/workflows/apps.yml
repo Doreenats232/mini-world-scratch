@@ -1,0 +1,58 @@
+# Builds the Windows EXE and the Android APK with the whole game inside, and puts both on the Releases page.
+name: build-apps
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/apps.yml']
+permissions:
+  contents: write
+jobs:
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install
+      - run: npm run build
+      - shell: bash
+        run: |
+          cp electron/main.js electron/main.cjs
+          node -e "const f=require('fs'),p=JSON.parse(f.readFileSync('package.json'));p.main='electron/main.cjs';p.name='miniworld';p.version='1.0.${{ github.run_number }}';p.devDependencies.electron='37.2.0';f.writeFileSync('package.json',JSON.stringify(p))"
+          npm install
+          npx --yes electron-builder@26.0.12 --win portable --x64 --publish never -c.productName=MiniWorld -c.appId=com.mld.miniworld -c.files=dist/** -c.files=electron/** -c.files=package.json -c.win.icon=resources/icon-1024.png -c.portable.artifactName=MiniWorld.exe -c.directories.output=release
+      - uses: actions/upload-artifact@v4
+        with: { name: exe, path: release/MiniWorld.exe }
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm install
+      - run: npm run build
+      - run: |
+          npm install @capacitor/core@7 @capacitor/android@7
+          npm install -D @capacitor/cli@7
+          npx cap add android
+          rm -f android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml android/app/src/main/res/drawable/ic_launcher_background.xml
+          cp -r resources/android-res/. android/app/src/main/res/
+          npx cap sync android
+          sed -i 's/<activity/<activity android:screenOrientation="sensorLandscape"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/<application/<application android:largeHeap="true" android:hardwareAccelerated="true"/' android/app/src/main/AndroidManifest.xml
+          cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../MiniWorld.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: MiniWorld.apk }
+  release:
+    needs: [exe, apk]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "apps-${{ github.run_number }}" MiniWorld.exe MiniWorld.apk --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "MiniWorld apps ${{ github.run_number }}" --notes "Windows EXE and Android APK" --latest
